@@ -1,7 +1,10 @@
 // Erzeugt die Geodaten aus Natural Earth 1:50m (public domain).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { geoArea, geoBounds, type GeoPermissibleObjects } from "d3-geo";
-import type { Feature, MultiPolygon, Polygon, Position } from "geojson";
+import { feature } from "topojson-client";
+import { topology } from "topojson-server";
+import { presimplify, quantile, simplify } from "topojson-simplify";
+import type { GeometryCollection, Feature, MultiPolygon, Polygon, Position } from "geojson";
 
 const SOURCE = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_50m_admin_0_countries.geojson";
 const EU = new Set("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" "));
@@ -54,6 +57,22 @@ const countries = shapes.flatMap((f) => {
 
 mkdirSync("public/geo", { recursive: true });
 writeFileSync("public/geo/shapes.json", JSON.stringify(countries.map(({ iso, bbox, geometry }) => ({ iso, bbox, geometry }))));
+
+// Leichte Fassung für Handys. TopoJSON vereinfacht gemeinsame Grenzen gemeinsam, so entstehen keine Lücken.
+// Kleine Länder behalten jedes Detail, winzige Inseln großer Länder fallen weg.
+const collection: GeometryCollection = { type: "GeometryCollection", geometries: countries.map((c) => c.geometry) };
+const topo = presimplify(topology({ all: collection }) as unknown as Parameters<typeof presimplify>[0]);
+const light = simplify(topo, quantile(topo, 0.2));
+const geometries = (light.objects.all as unknown as { geometries: Parameters<typeof feature>[1][] }).geometries;
+const size = (ring: Position[]) => Math.max(...[0, 1].map((k) => Math.max(...ring.map((p) => p[k]!)) - Math.min(...ring.map((p) => p[k]!))));
+const lite = countries.map(({ iso, bbox, geometry, span }, i) => {
+  if (span < 3) return { iso, bbox, geometry };
+  const simple = (feature(light, geometries[i]!) as unknown as Feature<MultiPolygon>).geometry.coordinates;
+  const largest = Math.max(...simple.map((p) => size(p[0]!)));
+  const coordinates = simple.filter((p) => p[0]!.length > 3 && (size(p[0]!) > 0.5 || size(p[0]!) === largest)).map((p) => p.filter((ring) => ring.length > 3));
+  return { iso, bbox, geometry: { type: "MultiPolygon", coordinates } };
+});
+writeFileSync("public/geo/shapes-lite.json", JSON.stringify(lite));
 writeFileSync(
   "data/countries.json",
   JSON.stringify(

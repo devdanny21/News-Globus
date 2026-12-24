@@ -16,6 +16,7 @@ export const ui = {
     down: "Quelle nicht erreichbar. Neue Meldungen kommen, sobald sie wieder antwortet.", loadError: "Die Nachrichten konnten nicht geladen werden.", retry: "Neu laden",
     notYet: "Es wurden noch keine Nachrichten veröffentlicht.", briefEmpty: "Der nächste Überblick erscheint um 10 Uhr.",
     briefModel: "Von einem Sprachmodell aus Schlagzeilen zusammengefasst. Prüf Wichtiges in der Quelle.", briefPlain: "Meistberichtete Schlagzeilen, nicht zusammengefasst.",
+    daylight: "Tag und Nacht in Echtzeit",
     noGl: "Dein Browser zeigt den 3D-Globus nicht an. Wähl ein Land aus der Liste.",
   },
   en: {
@@ -25,6 +26,7 @@ export const ui = {
     down: "Source unreachable. New stories appear once it answers again.", loadError: "The news could not be loaded.", retry: "Reload",
     notYet: "No news has been published yet.", briefEmpty: "The next brief appears at 10:00 Berlin time.",
     briefModel: "Summarised from headlines by a language model. Check anything important at the source.", briefPlain: "Most reported headlines, not summarised.",
+    daylight: "Day and night in real time",
     noGl: "Your browser cannot show the 3D globe. Pick a country from the list.",
   },
 } satisfies Record<Lang, Record<string, string>>;

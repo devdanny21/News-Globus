@@ -1,3 +1,4 @@
+import { COVERED } from "./covered.ts";
 import { geoContains, geoDistance } from "d3-geo";
 import type { MultiPolygon } from "geojson";
 import type { Country } from "./types.ts";
@@ -14,13 +15,16 @@ export function countryAt(shapes: Shape[], lat: number, lng: number): string | n
 
 /** Wie `countryAt`, aber Kleinstaaten haben eine größere unsichtbare Trefferfläche (`reach` in Grad). */
 export function countryNear(shapes: Shape[], countries: Iterable<Country>, lat: number, lng: number, reach: number): string | null {
+  // Wer ein Land mit Nachrichten trifft, soll nicht im Vatikan landen. Andere Kleinstaaten ziehen dort nur aus der Nähe.
+  const hit = countryAt(shapes, lat, lng);
+  const onNews = hit !== null && COVERED.has(hit);
   let best: { iso: string; d: number } | null = null;
   for (const c of countries) {
-    if (c.span > 2.5) continue;
+    if (c.span > 2.5 || (onNews && c.iso !== hit && !COVERED.has(c.iso))) continue;
     const d = (geoDistance([lng, lat], [c.lng, c.lat]) * 180) / Math.PI;
-    if (d < reach && (!best || d < best.d)) best = { iso: c.iso, d };
+    if (d < (onNews ? reach / 2 : reach) && (!best || d < best.d)) best = { iso: c.iso, d };
   }
-  return best?.iso ?? countryAt(shapes, lat, lng);
+  return best?.iso ?? hit;
 }
 
 /** Kamerahöhe, bei der das Land gut ins Bild passt: Malta nah, Russland fern. */

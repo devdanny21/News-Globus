@@ -59,6 +59,10 @@ Der Worker läuft dann alle 15 Minuten im Container. Nicht zusammen mit dem Mac-
 | 10 Uhr | Berliner Zeit, Sommer wie Winter. Der erste Lauf ab 10 Uhr erstellt den Überblick, einmal pro Tag. | GitHub startet geplante Läufe oft verspätet. |
 | Auswahl im Überblick | Themen, über die mehrere Quellen und Länder berichten, stehen oben, Politik und Alerts vor Finanzen und Tech. Das Modell wählt daraus drei je Region und formuliert sie. | Links und Quellen kommen immer aus dem Feed, nie vom Modell. |
 | Weiße Punkte | Entfernt. Großstädte sind winzige orangefarbene Lichter. | Die Punkte waren zu groß und haben gestört. |
+| Tag und Nacht | Der Globus zeigt die echte Nachtseite, dort leuchten die Städte. Der Sonnenstand wird im Browser berechnet. | Gibt dem schwarzen Globus Tiefe und sagt etwas aus. |
+| Handy | Touch-Geräte mit kleinem Bildschirm bekommen einfachere Grenzen, weniger Bögen, kein Weichzeichnen und höchstens 1,5-fache Auflösung. Ist ein Land fixiert, ruht der Globus. | Mittelklasse-Handys haben sonst geruckelt. |
+| Auflösung | Wird automatisch gesenkt, wenn die Bildrate unter 45 fällt | Hilft auf jedem schwachen Gerät, auch am PC. |
+| Klick neben Kleinstaaten | Vatikan, San Marino und Monaco nur bei direktem Treffer | Sonst landete ein Klick auf Italien im Vatikan. |
 | Speicher | JSON statt SQLite und Server | Die Seite ist statisch, 24 Stunden Schlagzeilen passen in eine Datei. |
 | API und Rate Limit | Entfallen | GitHub Pages kann nur Dateien ausliefern. Der Browser ruft weiterhin nie eine Nachrichtenquelle auf. |
 | GDELT | Nicht eingebaut | War optional. USGS und GDACS decken amtliche Warnungen ab. |

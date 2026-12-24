@@ -4,6 +4,8 @@ import { test } from "node:test";
 import { COVERED } from "../lib/covered.ts";
 import { createArcs, type Arc } from "../lib/arcs.ts";
 import { altitudeFor, countryAt, countryNear, searchCountries, type Shape } from "../lib/geo.ts";
+import { adaptRatio } from "../lib/device.ts";
+import { daylight, subsolarPoint } from "../lib/sun.ts";
 import type { City, Country } from "../lib/types.ts";
 
 const shapes: Shape[] = JSON.parse(readFileSync("public/geo/shapes.json", "utf8"));
@@ -58,4 +60,37 @@ test("Bogenketten: nächster Start ist letzte Landung, Obergrenze hält", () => 
     // Nur der jeweils erste Bogen jeder Kette hat keinen Vorgänger.
     assert.equal(starts, max / 2);
   }
+});
+
+test("Leichte Grenzen: alle Länder da, viel kleiner, gleiche Treffer", () => {
+  const lite: Shape[] = JSON.parse(readFileSync("public/geo/shapes-lite.json", "utf8"));
+  const points = (list: Shape[]) => list.flatMap((s) => s.geometry.coordinates.flat(2)).length;
+  assert.equal(lite.length, shapes.length);
+  assert.ok(lite.every((s) => s.geometry.coordinates.length > 0));
+  assert.ok(points(lite) < points(shapes) * 0.35, `${points(lite)} von ${points(shapes)}`);
+  for (const [iso, lat, lng] of [["DE", 52.52, 13.4], ["FR", 48.86, 2.35], ["MT", 35.89, 14.44], ["SG", 1.35, 103.82], ["RU", 66, -172], ["US", 39.7, -105]] as const)
+    assert.equal(countryAt(lite, lat, lng), iso);
+});
+
+test("Sonnenstand und Tag/Nacht", () => {
+  const winter = subsolarPoint(new Date("2026-12-21T12:00:00Z"));
+  assert.ok(Math.abs(winter.lat + 23.4) < 0.5 && Math.abs(winter.lng) < 2, JSON.stringify(winter));
+  const spring = subsolarPoint(new Date("2026-03-20T18:00:00Z"));
+  assert.ok(Math.abs(spring.lat) < 0.7 && Math.abs(spring.lng + 88) < 2, JSON.stringify(spring));
+  assert.equal(daylight(winter, -20, 10), 1);
+  assert.equal(daylight(winter, 35, 170), 0);
+});
+
+test("Auflösung sinkt nur bei schwacher Bildrate und nie unter 1", () => {
+  assert.equal(adaptRatio(1.5, 58), 1.5);
+  assert.equal(adaptRatio(1.5, 38), 1.25);
+  assert.equal(adaptRatio(1.5, 15), 1);
+  assert.equal(adaptRatio(1, 10), 1);
+});
+
+test("Klick auf Italien trifft Italien, Kleinstaaten bleiben erreichbar", () => {
+  const list: Country[] = JSON.parse(readFileSync("data/countries.json", "utf8"));
+  assert.equal(countryNear(shapes, list, 42.4, 12.9, 1.6), "IT");
+  assert.equal(countryNear(shapes, list, 49.75, 6.1, 1.6), "LU");
+  assert.equal(countryNear(shapes, list, 35.6, 14.9, 1.6), "MT");
 });

@@ -17,9 +17,21 @@
 }
 
 @utility glass {
-  background: rgb(20 20 20 / 0.72);
+  background: rgb(22 21 20 / 0.7);
   backdrop-filter: blur(20px);
   border: 1px solid rgb(255 255 255 / 0.12);
+  /* Weichzeichnen über dem laufenden Globus kostet auf Handys zu viel. */
+  @media (pointer: coarse) {
+    background: rgb(20 19 18 / 0.96);
+    backdrop-filter: none;
+  }
+}
+
+/* Zeigt, dass die Regionenleiste seitlich weitergeht. */
+@utility fade-edge {
+  @media (width < 48rem) {
+    mask-image: linear-gradient(to right, #000 85%, transparent);
+  }
 }
 
 .city-label {

@@ -8,7 +8,7 @@ import { useData } from "@/lib/data";
 import { altitudeFor } from "@/lib/geo";
 import { regionNames, ui } from "@/lib/i18n";
 import { setLang, useLang } from "@/lib/lang";
-import type { Article, Category, Country, Region } from "@/lib/types";
+import { localTitle, type Article, type Category, type Country, type Region } from "@/lib/types";
 import { BriefView } from "./BriefView";
 import { CountryNews, ago } from "./CountryNews";
 import type { Target } from "./Globe";
@@ -68,6 +68,8 @@ export function App() {
 
   const country = BY_ISO.get(focus);
   const data = news?.countries[focus];
+  const lead = data?.articles.find((a) => a.category === tab) ?? data?.articles[0];
+  const peek = lead ? localTitle(lead, lang) : undefined;
   const message =
     !COVERED.has(focus) ? <><p className="pt-4 text-lg font-semibold">{t.notCovered}</p><p className="mt-1 text-ash">{t.notCoveredText}</p></>
     : status === "missing" ? <p className="pt-4 text-ash">{t.notYet}</p>
@@ -99,13 +101,15 @@ export function App() {
           </div>
         </div>
         {gl && (
-          <nav aria-label={t.regions} className="pointer-events-auto mt-2 flex w-fit max-w-full gap-1.5 overflow-x-auto [scrollbar-width:none]">
+          <nav aria-label={t.regions} className="fade-edge pointer-events-auto mt-2 -mr-4 flex max-w-[100vw] gap-1 overflow-x-auto pr-8 [scrollbar-width:none] md:fixed md:bottom-5 md:left-5 md:mt-0 md:mr-0 md:max-w-none md:pr-0">
             {(Object.keys(VIEWS) as Region[]).map((r) => (
-              <button key={r} onClick={() => { setPinned(false); fly(VIEWS[r]!); }} className="h-9 shrink-0 rounded-full bg-black/50 px-3 text-sm font-medium text-ash hover:text-paper">{r === "eu" ? "EU" : regionNames[lang][r]}</button>
+              <button key={r} onClick={() => { setPinned(false); fly(VIEWS[r]!); }} className="h-10 shrink-0 rounded-full px-3 text-sm font-medium text-ash text-shadow-[0_0_6px_#000] hover:bg-white/10 hover:text-paper">{r === "eu" ? "EU" : regionNames[lang][r]}</button>
             ))}
           </nav>
         )}
       </div>
+
+      {gl && <p className="pointer-events-none fixed bottom-17 left-8 z-10 hidden text-sm text-ash text-shadow-[0_0_6px_#000] md:block">{t.daylight}</p>}
 
       {showBrief ? (
         <Panel key="brief" title={t.brief} lang={lang} sheetKey="brief" actions={<button onClick={() => setShowBrief(false)} className="h-11 shrink-0 rounded-full bg-white/10 px-4 text-sm font-semibold hover:bg-white/20">{t.back}</button>}>
@@ -115,6 +119,7 @@ export function App() {
         <Panel
           key={pinned ? "pinned" : "free"}
           title={country[lang]}
+          peek={peek && <span lang={peek.lang} dir="auto">{peek.text}</span>}
           flag={flagOf(focus)}
           note={news && COVERED.has(focus) ? `${t.updated} ${ago(news.generatedAt, now, lang)}` : undefined}
           lang={lang}
