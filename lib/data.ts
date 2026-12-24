@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Brief, News } from "./types.ts";
+import { Brief, News, Top } from "./types.ts";
 
 const BASE = process.env.NEXT_PUBLIC_DATA_URL || `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/data`;
 const REFRESH_MS = 10 * 60 * 1000;
 
-export type Data = { status: "loading" | "ready" | "missing" | "error"; news: News | null; brief: Brief | null };
+export type Data = { status: "loading" | "ready" | "missing" | "error"; news: News | null; brief: Brief | null; top: Top | null };
 
 async function get(name: string): Promise<unknown> {
   const res = await fetch(`${BASE}/${name}`, { signal: AbortSignal.timeout(20_000) });
@@ -14,14 +14,15 @@ async function get(name: string): Promise<unknown> {
 }
 
 export function useData(): Data & { reload: () => void } {
-  const [data, setData] = useState<Data>({ status: "loading", news: null, brief: null });
+  const [data, setData] = useState<Data>({ status: "loading", news: null, brief: null, top: null });
   const reload = useCallback(async () => {
     try {
-      const [news, brief] = await Promise.all([get("news.json"), get("brief.json").catch(() => null)]);
+      const [news, brief, top] = await Promise.all([get("news.json"), get("brief.json").catch(() => null), get("top.json").catch(() => null)]);
       setData({
         status: news ? "ready" : "missing",
         news: news ? News.parse(news) : null,
         brief: Brief.nullable().catch(null).parse(brief),
+        top: Top.nullable().catch(null).parse(top),
       });
     } catch {
       // Schon geladene Nachrichten bleiben sichtbar, wenn nur das Auffrischen scheitert.

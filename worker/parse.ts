@@ -58,7 +58,7 @@ function linkOf(entry: Node): string {
 }
 
 /** RSS 2.0, RSS 1.0 (RDF) und Atom. Wirft, wenn das Dokument kein Feed ist. */
-export function parseFeed(xml: string, feed: Feed, now: Date): { total: number; articles: Raw[]; sampleDate?: string } {
+export function parseFeed(xml: string, feed: Omit<Feed, "country">, now: Date): { total: number; articles: Raw[]; sampleDate?: string } {
   const doc: unknown = parser.parse(xml);
   const root = isNode(doc) ? doc : {};
   const rss = isNode(root.rss) ? root.rss.channel : undefined;

@@ -3,19 +3,20 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { z } from "zod";
 import { COVERED, LARGE } from "../lib/covered.ts";
 import { categoryNames } from "../lib/i18n.ts";
-import { CATEGORIES, Feed, type Country } from "../lib/types.ts";
+import { CATEGORIES, Feed, TopicFeed, type Country } from "../lib/types.ts";
 import { fetchAll } from "./fetch.ts";
 import { verdict } from "./select.ts";
 
 const countries: Country[] = JSON.parse(readFileSync("data/countries.json", "utf8"));
 const feeds = z.array(Feed).parse(JSON.parse(readFileSync("data/feeds.json", "utf8")));
 const now = new Date();
-const results = await fetchAll(feeds, now);
+const topicFeeds = z.array(TopicFeed).parse(JSON.parse(readFileSync("data/topics.json", "utf8")));
+const [results, topicResults] = await Promise.all([fetchAll(feeds, now), fetchAll(topicFeeds, now)]);
 
-for (const { feed, entry, total, error, sampleDate } of results) {
+for (const { feed, entry, total, error, sampleDate } of [...results, ...topicResults]) {
   const count = entry.articles.length;
   const note = error ?? (count ? "" : `erstes Datum: „${sampleDate ?? "kein Eintrag"}“`);
-  console.log(["FEED", error ? "FAIL" : count ? "OK" : "STALE", feed.country, feed.source, total, count, feed.url, note].join("\t"));
+  console.log(["FEED", error ? "FAIL" : count ? "OK" : "STALE", "country" in feed ? feed.country : feed.topic, feed.source, total, count, feed.url, note].join("\t"));
 }
 
 let reached = 0;
@@ -43,6 +44,12 @@ Die Themenspalten zählen Meldungen vor der Übersetzung. In Sprachen außer DE,
 | Code | Land | Aktive Feeds | ${CATEGORIES.map((c) => categoryNames.de[c]).join(" | ")} | Bekannte Lücken |
 | --- | --- | --- | ${CATEGORIES.map(() => "---").join(" | ")} | --- |
 ${rows.join("\n")}
+
+## KI & Cyber
+
+| Thema | Quelle | Meldungen aus 24 h | Lücke |
+| --- | --- | --- | --- |
+${topicResults.map((r) => `| ${r.feed.topic === "ai" ? "KI" : "Cyber"} | ${r.feed.source} | ${r.entry.articles.length} | ${(r.error ?? "keine").replaceAll("|", "/")} |`).join("\n")}
 `,
 );
 console.log(`${working}/${feeds.length} Feeds aktiv, ${reached}/${COVERED.size} Länder am Ziel`);

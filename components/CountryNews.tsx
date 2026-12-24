@@ -2,7 +2,9 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useRef } from "react";
+import { COUNTRY_ETF, miniChart } from "@/lib/markets";
 import { categoryNames, ui } from "@/lib/i18n";
+import { TradingView } from "./TradingView";
 import { CATEGORIES, localTitle, type Article, type Category, type Lang } from "@/lib/types";
 
 const UNITS = [["hour", 3_600_000], ["minute", 60_000]] as const;
@@ -19,6 +21,8 @@ export function CountryNews({ iso, articles, down, loading, message, tab, onTab,
   const still = useReducedMotion();
   const tabs = useRef<HTMLDivElement>(null);
   const shown = articles.filter((a) => a.category === tab);
+
+  const etf = tab === "finance" ? COUNTRY_ETF[iso] : undefined;
 
   function onKeyDown(e: React.KeyboardEvent) {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
@@ -44,6 +48,12 @@ export function CountryNews({ iso, articles, down, loading, message, tab, onTab,
         })}
       </div>
       <div id="news" role="tabpanel" aria-labelledby={`tab-${tab}`} className="min-h-0 flex-1 overscroll-contain overflow-x-hidden overflow-y-auto px-5 pt-2 pb-6 md:px-6">
+        {etf && (
+          <section className="border-b border-white/10 pt-3 pb-4">
+            <h3 className="text-sm text-ash">{ui[lang].etf}</h3>
+            <TradingView widget="mini-symbol-overview" config={miniChart(etf, lang)} lang={lang} className="mt-2 h-44" />
+          </section>
+        )}
         {loading ? (
           <div aria-busy className="space-y-5 pt-4">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="h-14 animate-pulse rounded-lg bg-white/8 motion-reduce:animate-none" />)}</div>
         ) : (

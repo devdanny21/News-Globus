@@ -8,6 +8,8 @@ const PER_FEED = 40;
 
 export const USER_AGENT = "Mozilla/5.0 (compatible; news-globus RSS reader)";
 type Entry = Cache["feeds"][string];
+/** Was der Abruf braucht; Länder- und Themen-Feeds haben beide diese Felder. */
+export type Source = Omit<Feed, "country">;
 
 export function decode(bytes: Uint8Array, contentType: string | null): string {
   const head = new TextDecoder("latin1").decode(bytes.subarray(0, 200));
@@ -30,10 +32,10 @@ export async function readLimited(res: Response): Promise<Uint8Array> {
   return Buffer.concat(chunks);
 }
 
-export type FeedResult = { feed: Feed; entry: Entry; total: number; sampleDate?: string; error?: string };
+export type FeedResult<F extends Source = Feed> = { feed: F; entry: Entry; total: number; sampleDate?: string; error?: string };
 
 /** Holt einen Feed, mit ETag/Last-Modified. Bei Ausfall gelten die gemerkten Artikel bis zum Ende ihrer 24 Stunden. */
-export async function fetchFeed(feed: Feed, now: Date, old?: Entry): Promise<FeedResult> {
+export async function fetchFeed<F extends Source>(feed: F, now: Date, old?: Entry): Promise<FeedResult<F>> {
   const kept: Raw[] = (old?.articles ?? []).filter((a) => now.getTime() - Date.parse(a.publishedAt) < DAY);
   try {
     const res = await fetch(feed.url, {
@@ -81,5 +83,5 @@ export async function poolByKey<T, R>(items: T[], limit: number, key: (item: T) 
   );
   return results;
 }
-export const fetchAll = (feeds: Feed[], now: Date, cache?: Cache) =>
+export const fetchAll = <F extends Source>(feeds: F[], now: Date, cache?: Cache) =>
   poolByKey(feeds, 8, (f) => new URL(f.url).hostname.replace(/^www\./, ""), (f) => fetchFeed(f, now, cache?.feeds[f.url]));

@@ -2,7 +2,9 @@
 
 Ein drehbarer schwarzer 3D-Globus. Das Land in der Bildmitte ist im Fokus, ein Panel zeigt dessen Top-News der letzten 24 Stunden zu Politik, Alerts, Tech und Finanzen, auf Deutsch oder Englisch. Jeden Tag ab 10 Uhr kommt ein Tagesüberblick dazu, auch in Discord.
 
-78 Länder haben Quellen, siehe [COVERAGE.md](COVERAGE.md). Die orangefarbenen Bögen zwischen den Städten sind Dekoration, keine echten Datenströme.
+78 Länder haben Quellen, siehe [COVERAGE.md](COVERAGE.md). „Märkte“ zeigt Kurse von TradingView, „KI & Cyber“ die KI- und Sicherheitsnews, aktiv ausgenutzte Lücken (CVE) und die weltweit größten Meldungen.
+
+Die orangefarbenen Bögen zwischen den Städten sind Dekoration, keine echten Datenströme.
 
 ## So hängt es zusammen
 
@@ -11,7 +13,7 @@ Feeds ──> Worker (Mac alle 15 min, sonst GitHub Actions) ──> Branch „d
                  └── Ollama/Gemma: Übersetzung, Tagesüberblick ──> Discord
 ```
 
-Der Branch `data` enthält nur `news.json`, `brief.json` und `cache.json` (Gedächtnis des Workers) in einem einzigen Commit, der bei jedem Lauf ersetzt wird. Den Code betrifft er nicht.
+Der Branch `data` enthält nur `news.json`, `brief.json`, `top.json` und `cache.json` (Gedächtnis des Workers) in einem einzigen Commit, der bei jedem Lauf ersetzt wird. Den Code betrifft er nicht.
 
 ## Einrichten
 
@@ -63,8 +65,13 @@ Der Worker läuft dann alle 15 Minuten im Container. Nicht zusammen mit dem Mac-
 | Handy | Touch-Geräte mit kleinem Bildschirm bekommen einfachere Grenzen, weniger Bögen, kein Weichzeichnen und höchstens 1,5-fache Auflösung. Ist ein Land fixiert, ruht der Globus. | Mittelklasse-Handys haben sonst geruckelt. |
 | Auflösung | Wird automatisch gesenkt, wenn die Bildrate unter 45 fällt | Hilft auf jedem schwachen Gerät, auch am PC. |
 | Klick neben Kleinstaaten | Vatikan, San Marino und Monaco nur bei direktem Treffer | Sonst landete ein Klick auf Italien im Vatikan. |
+| Kurse | Offizielle TradingView-Widgets, erst nach einem Klick auf „Kurse laden“ | Sonst ginge die IP-Adresse jedes Besuchers ungefragt an TradingView. |
+| Aktienmarkt je Land | ETF aus den USA in Dollar, für 45 Länder. Die übrigen zeigen keinen Kurs. | Viele nationale Indizes sind in Widgets gesperrt. Alle Kürzel wurden abgefragt. |
+| CVE | Katalog aktiv ausgenutzter Lücken der US-Behörde CISA, die acht neuesten | Täglich erscheinen über hundert CVEs, wichtig sind die, die schon angegriffen werden. |
+| Weltweit groß | Nur Meldungen, die in Quellen aus mindestens zwei Ländern stehen | „Krass“ wird so gemessen statt geraten. |
+| Land angeklickt | Globus zoomt heran und bleibt stehen, Bögen pausieren bis „Lösen“ | Zum ruhigen Lesen. |
 | Speicher | JSON statt SQLite und Server | Die Seite ist statisch, 24 Stunden Schlagzeilen passen in eine Datei. |
-| API und Rate Limit | Entfallen | GitHub Pages kann nur Dateien ausliefern. Der Browser ruft weiterhin nie eine Nachrichtenquelle auf. |
+| API und Rate Limit | Entfallen | GitHub Pages kann nur Dateien ausliefern. Der Browser ruft weiterhin nie eine Nachrichtenquelle auf, nur auf Wunsch TradingView. |
 | GDELT | Nicht eingebaut | War optional. USGS und GDACS decken amtliche Warnungen ab. |
 | Unklare Artikel | Fallen weg. In Sprachen ohne Stichwortregeln entscheidet die Übersetzung. | Lieber weglassen als falsch einsortieren. |
 | Feeds mit HTTP 403 | Bleiben in der Liste, ohne Tarnung als Browser | Sie sperren Rechenzentren, der Mac kann durchkommen. |

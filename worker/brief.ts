@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { REGIONS, localTitle, type Article, type Brief, type Country, type News, type Region } from "../lib/types.ts";
+import { REGIONS, Story, localTitle, type Article, type Brief, type Country, type News, type Region, type Top } from "../lib/types.ts";
 import { askJson, type Llm } from "./ollama.ts";
 import { similar, tokens } from "./select.ts";
 
@@ -28,22 +28,37 @@ export type Candidate = { iso: string; article: Article; score: number };
 const WEIGHT: Record<Article["category"], number> = { alerts: 2, politics: 2, finance: 1, tech: 0 };
 
 /** Wichtig ist, worüber mehrere Quellen und mehrere Länder berichten. */
-export function rank(news: News, countries: Country[], limit: number): Map<Region, Candidate[]> {
-  const regionOf = new Map(countries.map((c) => [c.iso, c.region]));
+function scoreAll(news: News) {
   const all = Object.entries(news.countries).flatMap(([iso, { articles }]) =>
     articles.map((article) => ({ iso, article, words: tokens(localTitle(article, "en").text) })),
   );
   const scored = all.map((item) => {
     const abroad = new Set(all.filter((o) => o.iso !== item.iso && similar(item.words, o.words)).map((o) => o.iso));
     const score = item.article.sources - 1 + abroad.size * 2 + WEIGHT[item.article.category];
-    return { ...item, score };
+    // Für „Weltweit groß“ zählen nur deutlich gleiche Titel, zwei gemeinsame Wörter sind oft Zufall.
+    const same = all.filter((o) => abroad.has(o.iso) && similar(item.words, o.words) && item.words.intersection(o.words).size >= 3);
+    return { ...item, score, countries: new Set([item.iso, ...same.map((o) => o.iso)]).size };
   });
-  scored.sort((a, b) => b.score - a.score || b.article.publishedAt.localeCompare(a.article.publishedAt));
+  return scored.toSorted((a, b) => b.score - a.score || b.article.publishedAt.localeCompare(a.article.publishedAt));
+}
+
+/** Die größten Meldungen der Welt: nur, worüber Quellen aus mehreren Ländern berichten. */
+export function worldTop(news: News, limit = 6): Top["world"] {
+  const taken: Set<string>[] = [];
+  return scoreAll(news).toSorted((a, b) => b.countries - a.countries).flatMap(({ iso, article, words, countries }) => {
+    if (countries < 2 || taken.length >= limit || taken.some((t) => similar(t, words))) return [];
+    taken.push(words);
+    return [{ ...Story.parse(article), iso, countries }];
+  });
+}
+
+export function rank(news: News, countries: Country[], limit: number): Map<Region, Candidate[]> {
+  const regionOf = new Map(countries.map((c) => [c.iso, c.region]));
 
   const result = new Map<Region, Candidate[]>();
   const taken: Set<string>[] = [];
   const perCountry = new Map<string, number>();
-  for (const { iso, article, score, words } of scored) {
+  for (const { iso, article, score, words } of scoreAll(news)) {
     const region = regionOf.get(iso);
     if (!region) continue;
     const list = result.get(region) ?? [];

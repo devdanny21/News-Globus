@@ -342,7 +342,7 @@ export default function Globe({ countries, lang, focus, pinned, target, onFocus,
   }, [introDone, shapes, focus, pinned, lang, size, wide, lite, onFocus]);
 
   useEffect(() => {
-    if (!introDone || still || (lite && pinned)) return;
+    if (!introDone || still || pinned) return;
     const step = createArcs(CITIES.slice(0, 260), lite ? 6 : wide ? 24 : 10);
     const timer = setInterval(() => {
       if (document.hidden) return;

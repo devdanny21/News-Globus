@@ -56,9 +56,28 @@ export const Feed = z.object({
 });
 export type Feed = z.infer<typeof Feed>;
 
+export const TOPICS = ["ai", "cyber"] as const;
+export type Topic = (typeof TOPICS)[number];
+export const TopicFeed = Feed.omit({ country: true, category: true }).extend({ topic: z.enum(TOPICS) });
+export type TopicFeed = z.infer<typeof TopicFeed>;
+
 /** Artikel vor der Einordnung; `hint` ist die Kategorie des Feeds. */
 export const Raw = Article.omit({ category: true, sources: true }).extend({ hint: z.enum(CATEGORIES).optional() });
 export type Raw = z.infer<typeof Raw>;
+
+export const Story = Article.omit({ category: true });
+export type Story = z.infer<typeof Story>;
+/** Sicherheitslücke, die laut CISA bereits ausgenutzt wird. */
+export const Cve = z.object({ id: z.string().regex(/^CVE-\d{4}-\d{4,}$/), product: z.string(), name: z.string(), added: z.iso.date(), ransomware: z.boolean() });
+export type Cve = z.infer<typeof Cve>;
+export const Top = z.object({
+  generatedAt: z.iso.datetime(),
+  world: z.array(Story.extend({ iso, countries: z.int().positive() })),
+  ai: z.array(Story),
+  cyber: z.array(Story),
+  cves: z.array(Cve),
+});
+export type Top = z.infer<typeof Top>;
 
 /** Gedächtnis des Workers zwischen zwei Läufen. Die Seite lädt es nicht. */
 export const Cache = z.object({

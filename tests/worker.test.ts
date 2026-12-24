@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { parseKev, selectStories } from "../worker/top.ts";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -238,4 +239,19 @@ test("feeds.json: gültig, keine doppelten URLs, genau die 78 Länder", () => {
   assert.equal(new Set(feeds.map((f) => f.url)).size, feeds.length);
   assert.equal(COVERED.size, 78);
   assert.deepEqual([...new Set(feeds.map((f) => f.country))].sort(), [...COVERED].sort());
+});
+
+test("CISA-Katalog: neueste zuerst, saubere Namen, falsche CVE-Nummern fallen auf", () => {
+  const v = (cveID: string, dateAdded: string, extra = {}) => ({ cveID, dateAdded, vendorProject: "Acme", product: "Router", vulnerabilityName: "Acme <b>Router</b> Flaw", knownRansomwareCampaignUse: "Unknown", ...extra });
+  const list = parseKev({ vulnerabilities: [v("CVE-2026-1000", "2026-12-01"), v("CVE-2026-2000", "2026-12-23", { knownRansomwareCampaignUse: "Known", product: "Acme Router" })] });
+  assert.deepEqual(list[0], { id: "CVE-2026-2000", product: "Acme Router", name: "Acme Router Flaw", added: "2026-12-23", ransomware: true });
+  assert.equal(list[1]?.product, "Acme Router");
+  assert.throws(() => parseKev({ vulnerabilities: [v("javascript:1", "2026-12-01")] }));
+});
+
+test("Themen: mehrere Quellen zuerst, höchstens drei je Quelle", () => {
+  const many = ["alpha bravo", "charlie delta", "echoes foxtrot", "golfing hotels", "indigo juliett"].map((title, i) => article({ id: `x${i}`, title, source: "A" }));
+  const stories = selectStories([...many, article({ id: "y", title: "charlie delta today", source: "B" })]);
+  assert.equal(stories[0]?.sources, 2);
+  assert.ok(stories.filter((s) => s.source === "A").length <= 3);
 });
