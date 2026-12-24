@@ -69,6 +69,7 @@ Der Worker läuft dann alle 15 Minuten im Container. Nicht zusammen mit dem Mac-
 
 ## Grenzen
 
+- GitHub lässt geplante Läufe oft aus: am ersten Tag startete in neun Stunden nur einer. Pünktlich um 10 Uhr ist nur der Mac.
 - Manche Seiten sperren einzelne GitHub-Rechner. Die Zahl aktiver Feeds schwankt deshalb von Lauf zu Lauf.
 - Ohne den Mac bleiben Länder leer, deren Meldungen sich erst übersetzt einordnen lassen, zuletzt Suriname.
 - Feeds ändern sich. Welche gerade liefern, steht nach `npm run check:feeds` in `COVERAGE.md`.

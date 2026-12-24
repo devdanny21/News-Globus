@@ -2,7 +2,8 @@ name: Nachrichten abrufen
 # Ersatz, falls der Mac aus ist: ohne Übersetzung, nur wenn die Daten älter als 45 Minuten sind.
 on:
   schedule:
-    - cron: "17 * * * *"
+    # GitHub lässt viele geplante Läufe aus, deshalb mehrere Versuche pro Stunde.
+    - cron: "7,27,47 * * * *"
   workflow_dispatch:
 permissions: { contents: write }
 concurrency: { group: worker, cancel-in-progress: false }
