@@ -69,6 +69,8 @@ Der Worker läuft dann alle 15 Minuten im Container. Nicht zusammen mit dem Mac-
 
 ## Grenzen
 
+- Manche Seiten sperren einzelne GitHub-Rechner. Die Zahl aktiver Feeds schwankt deshalb von Lauf zu Lauf.
+- Ohne den Mac bleiben Länder leer, deren Meldungen sich erst übersetzt einordnen lassen, zuletzt Suriname.
 - Feeds ändern sich. Welche gerade liefern, steht nach `npm run check:feeds` in `COVERAGE.md`.
 - Die Seite zeigt nur Titel, Quelle und Link. Die Rechte an den Titeln liegen bei den Verlagen; ihre Nutzungsbedingungen wurden nicht einzeln geprüft.
 - Übersetzungen und Überblick stammen von einem Sprachmodell und können falsch sein. Das Original steht deshalb immer dabei.

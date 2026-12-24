@@ -192,6 +192,8 @@ test("Brief ist ab 10 Uhr Berliner Zeit fällig, einmal am Tag, Sommer wie Winte
   assert.equal(briefDue(null, new Date("2026-07-01T08:00:00Z")), true);
   const brief = await buildBrief({ generatedAt: now.toISOString(), countries: {} }, countries, null, now);
   assert.equal(briefDue(brief, now), false);
+  assert.equal(briefDue(brief, now, true), true);
+  assert.equal(briefDue({ ...brief, posted: true }, now, true), false);
 });
 
 const news: News = {

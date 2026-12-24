@@ -17,9 +17,11 @@ export function berlin(now: Date): { date: string; hour: number } {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) };
 }
 
-export function briefDue(previous: Brief | null, now: Date): boolean {
+/** Einmal am Tag ab 10 Uhr. Einen ungesendeten Überblick ohne Zusammenfassung ersetzt der Mac, sobald er läuft. */
+export function briefDue(previous: Brief | null, now: Date, canSummarize = false): boolean {
   const { date, hour } = berlin(now);
-  return hour >= HOUR && previous?.date !== date;
+  if (hour < HOUR) return false;
+  return previous?.date !== date || (canSummarize && !previous.summarized && !previous.posted);
 }
 
 export type Candidate = { iso: string; article: Article; score: number };

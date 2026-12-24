@@ -76,7 +76,7 @@ let news = build();
 
 // Der Überblick kommt vor der Übersetzung, damit er kurz nach 10 Uhr da ist.
 let brief = oldBrief;
-if (briefDue(oldBrief, now)) {
+if (briefDue(oldBrief, now, llm !== null)) {
   brief = await buildBrief(news, countries, llm, now);
   console.log(`Tagesüberblick ${brief.date}: ${brief.sections.length} Regionen, zusammengefasst: ${brief.summarized}`);
 }
