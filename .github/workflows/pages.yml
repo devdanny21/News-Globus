@@ -1,0 +1,33 @@
+name: Test und Deploy
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
+          NEXT_PUBLIC_DATA_URL: https://raw.githubusercontent.com/${{ github.repository }}/data
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: out }
+  deploy:
+    needs: build
+    # Pages muss einmalig in den Repo-Einstellungen eingeschaltet werden.
+    if: github.event.repository.has_pages
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

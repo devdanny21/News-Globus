@@ -1,0 +1,37 @@
+import { useCallback, useEffect, useState } from "react";
+import { Brief, News } from "./types.ts";
+
+const BASE = process.env.NEXT_PUBLIC_DATA_URL || `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/data`;
+const REFRESH_MS = 10 * 60 * 1000;
+
+export type Data = { status: "loading" | "ready" | "missing" | "error"; news: News | null; brief: Brief | null };
+
+async function get(name: string): Promise<unknown> {
+  const res = await fetch(`${BASE}/${name}`, { signal: AbortSignal.timeout(20_000) });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+export function useData(): Data & { reload: () => void } {
+  const [data, setData] = useState<Data>({ status: "loading", news: null, brief: null });
+  const reload = useCallback(async () => {
+    try {
+      const [news, brief] = await Promise.all([get("news.json"), get("brief.json").catch(() => null)]);
+      setData({
+        status: news ? "ready" : "missing",
+        news: news ? News.parse(news) : null,
+        brief: Brief.nullable().catch(null).parse(brief),
+      });
+    } catch {
+      // Schon geladene Nachrichten bleiben sichtbar, wenn nur das Auffrischen scheitert.
+      setData((old) => (old.news ? old : { ...old, status: "error" }));
+    }
+  }, []);
+  useEffect(() => {
+    const first = setTimeout(reload, 0);
+    const timer = setInterval(reload, REFRESH_MS);
+    return () => { clearTimeout(first); clearInterval(timer); };
+  }, [reload]);
+  return { ...data, reload };
+}

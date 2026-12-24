@@ -1,0 +1,22 @@
+name: Nachrichten abrufen
+# Ersatz, falls der Mac aus ist: ohne Übersetzung, nur wenn die Daten älter als 80 Minuten sind.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: worker, cancel-in-progress: false }
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: scripts/publish-data.sh
+        env:
+          SKIP_IF_FRESH_MINUTES: ${{ github.event_name == 'schedule' && '80' || '0' }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          BRIEF_LANG: ${{ vars.BRIEF_LANG }}

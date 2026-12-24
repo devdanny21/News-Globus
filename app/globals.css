@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Schibsted Grotesk Variable", system-ui, "Hiragino Sans", "Noto Sans CJK JP", sans-serif;
+  --color-night: #0b1730;
+  --color-ocean: #14274d;
+  --color-paper: #eef2fa;
+  --color-haze: #a9b8d6;
+  --color-arc: #ff8a1f;
+}
+
+@layer base {
+  html, body { height: 100%; overflow: hidden; background: var(--color-night); color: var(--color-paper); }
+  button, [role="option"] { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-arc); outline-offset: 2px; }
+  input::placeholder { color: var(--color-haze); opacity: 1; }
+}
+
+@utility glass {
+  background: rgb(18 34 68 / 0.82);
+  backdrop-filter: blur(18px) saturate(1.3);
+  border: 1px solid rgb(169 184 214 / 0.18);
+}
+
+/* Macht den Ländernamen über den Punkten lesbar. */
+@utility scrim {
+  background: radial-gradient(ellipse 100% 70% at 0% 100%, rgb(11 23 48 / 0.95) 25%, transparent 100%);
+}
