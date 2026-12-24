@@ -85,6 +85,8 @@ const build = (): News => ({
   countries: Object.fromEntries([...byCountry].map(([iso, list]) => [iso, { down: isDown(iso), articles: select(list) }])),
 });
 let news = build();
+// Beim allerersten Lauf dauert das Übersetzen Minuten. Bis dahin zeigt die Seite schon die Originaltitel.
+if (!oldNews) save("news.json", news);
 
 // Alles, was nicht Deutsch oder Englisch ist, geht zuerst ins Englische: sichtbare Titel und solche, die sich nur übersetzt einordnen lassen.
 try {

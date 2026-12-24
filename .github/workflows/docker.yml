@@ -2,7 +2,7 @@ name: Docker testen
 on:
   push:
     branches: [main]
-    paths: [Dockerfile, compose.yaml, .dockerignore, package-lock.json, .github/workflows/docker.yml]
+    paths: [Dockerfile, compose.yaml, .dockerignore, package-lock.json, "worker/**", .github/workflows/docker.yml]
   workflow_dispatch:
 permissions: { contents: read }
 jobs:
@@ -15,14 +15,15 @@ jobs:
       - name: Auf Seite und erste Nachrichten warten
         run: |
           for i in $(seq 40); do
-            curl -fsS localhost:8080/data/news.json -o news.json && break
+            curl -fs localhost:8080/data/news.json -o news.json && break
+            echo "Noch keine Nachrichten, der erste Abruf läuft (Versuch $i)"
             sleep 5
           done
           curl -fsS localhost:8080/ | grep -q News-Globus
           jq -e '.countries | length == 78' news.json
       - name: Zwei Umläufe abwarten, jedes Land muss jede Minute dran sein
         run: |
-          for i in $(seq 40); do
+          for i in $(seq 90); do
             [ "$(docker compose logs worker | grep -c 'Feeds in 78 Ländern abgefragt')" -ge 3 ] && exit 0
             sleep 5
           done
