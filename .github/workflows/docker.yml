@@ -20,5 +20,12 @@ jobs:
           done
           curl -fsS localhost:8080/ | grep -q News-Globus
           jq -e '.countries | length == 78' news.json
+      - name: Zwei Umläufe abwarten, jedes Land muss jede Minute dran sein
+        run: |
+          for i in $(seq 40); do
+            [ "$(docker compose logs worker | grep -c 'Feeds in 78 Ländern abgefragt')" -ge 3 ] && exit 0
+            sleep 5
+          done
+          exit 1
       - if: always()
-        run: docker compose logs worker | tail -30
+        run: docker compose logs -t worker | grep -E "abgefragt|Artikel,|übersetzt"

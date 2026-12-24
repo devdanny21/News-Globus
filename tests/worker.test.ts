@@ -4,6 +4,7 @@ import { parseKev, selectStories } from "../worker/top.ts";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { once } from "node:events";
 import { after, before, test } from "node:test";
 import { z } from "zod";
 import { Feed, News, REGIONS, localTitle, type Article, type Country, type Raw } from "../lib/types.ts";
@@ -13,7 +14,7 @@ import type { Shape } from "../lib/geo.ts";
 import { nearestCountry, parseGdacs, parseUsgs } from "../worker/alerts.ts";
 import { classify } from "../worker/classify.ts";
 import { discordPayload, postBrief } from "../worker/discord.ts";
-import { decode, fetchFeed, poolByKey } from "../worker/fetch.ts";
+import { decode, fetchFeed, fetchRotating, poolByKey } from "../worker/fetch.ts";
 import { translate } from "../worker/ollama.ts";
 import { cleanTitle, cleanUrl, dedupe, parseFeed } from "../worker/parse.ts";
 import { select, verdict } from "../worker/select.ts";
@@ -274,4 +275,20 @@ test("Fremdsprachiges erscheint auf Englisch, Deutsch und Englisch bleiben im Or
   assert.equal(needsEnglish(fr), false);
   assert.equal(needsEnglish({ ...fr, en: undefined }), true);
   assert.equal(needsEnglish(article({ id: "g", title: "Hallo", lang: "de" })), false);
+});
+
+test("Umlauf: je Land die älteste Quelle, bei Ausfall die nächste, der Rest aus dem Cache", async (t) => {
+  const hits: string[] = [];
+  const server = createServer((req, res) => { hits.push(req.url!); res.statusCode = req.url === "/a1" ? 500 : 304; res.end(); }).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const make = (country: string, path: string) => ({ ...feed, country, url: base + path });
+  const list = [make("DE", "/a3"), make("DE", "/a2"), make("DE", "/a1"), make("FR", "/b2"), make("FR", "/b1")];
+  const entry = (at: string) => ({ at, articles: [] });
+  const feeds = { [`${base}/a1`]: entry("1"), [`${base}/a2`]: entry("2"), [`${base}/a3`]: entry("3"), [`${base}/b1`]: entry("1"), [`${base}/b2`]: entry("2") };
+  const results = await fetchRotating(list, (f) => f.country, now, { feeds, titles: {} });
+  assert.deepEqual(hits.toSorted(), ["/a1", "/a2", "/b1"]);
+  assert.equal(results.length, 5);
+  assert.deepEqual(results.map((r) => r.entry.at === now.toISOString()), [false, true, true, false, true]);
 });

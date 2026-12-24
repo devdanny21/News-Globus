@@ -1,3 +1,4 @@
+import { readLights, readRoads } from "../lib/earth.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -5,7 +6,7 @@ import { COVERED } from "../lib/covered.ts";
 import { createArcs, type Arc } from "../lib/arcs.ts";
 import { altitudeFor, countryAt, countryNear, searchCountries, type Shape } from "../lib/geo.ts";
 import { adaptRatio } from "../lib/device.ts";
-import { daylight, subsolarPoint } from "../lib/sun.ts";
+import { subsolarPoint } from "../lib/sun.ts";
 import type { City, Country } from "../lib/types.ts";
 
 const shapes: Shape[] = JSON.parse(readFileSync("public/geo/shapes.json", "utf8"));
@@ -72,13 +73,11 @@ test("Leichte Grenzen: alle Länder da, viel kleiner, gleiche Treffer", () => {
     assert.equal(countryAt(lite, lat, lng), iso);
 });
 
-test("Sonnenstand und Tag/Nacht", () => {
+test("Sonnenstand", () => {
   const winter = subsolarPoint(new Date("2026-12-21T12:00:00Z"));
   assert.ok(Math.abs(winter.lat + 23.4) < 0.5 && Math.abs(winter.lng) < 2, JSON.stringify(winter));
   const spring = subsolarPoint(new Date("2026-03-20T18:00:00Z"));
   assert.ok(Math.abs(spring.lat) < 0.7 && Math.abs(spring.lng + 88) < 2, JSON.stringify(spring));
-  assert.equal(daylight(winter, -20, 10), 1);
-  assert.equal(daylight(winter, 35, 170), 0);
 });
 
 test("Auflösung sinkt nur bei schwacher Bildrate und nie unter 1", () => {
@@ -93,4 +92,16 @@ test("Klick auf Italien trifft Italien, Kleinstaaten bleiben erreichbar", () => 
   assert.equal(countryNear(shapes, list, 42.4, 12.9, 1.6), "IT");
   assert.equal(countryNear(shapes, list, 49.75, 6.1, 1.6), "LU");
   assert.equal(countryNear(shapes, list, 35.6, 14.9, 1.6), "MT");
+});
+
+test("Straßen und Lichter liegen auf der Karte, Berlin leuchtet", () => {
+  const file = (name: string) => { const b = readFileSync(`public/earth/${name}`); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; };
+  const flat = (lat: number, lng: number) => { assert.ok(Math.abs(lat) <= 90 && Math.abs(lng) <= 181, `${lat},${lng}`); return { x: lng, y: lat, z: 0 }; };
+  const all = readRoads(file("roads.bin"), Infinity, flat);
+  const main = readRoads(file("roads.bin"), 251_130, flat);
+  assert.ok(main.length > 100_000 && all.length > main.length);
+  const { position, glow } = readLights(file("lights.bin"), 100, flat);
+  assert.equal(glow.length, 100);
+  const every = readLights(file("lights.bin"), Infinity, flat).position;
+  assert.ok(position.length === 300 && every.some((lng, i) => i % 3 === 0 && Math.hypot(lng - 13.4, every[i + 1]! - 52.5) < 0.2));
 });

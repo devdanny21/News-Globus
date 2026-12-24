@@ -8,15 +8,16 @@ import { fetchAlerts } from "./alerts.ts";
 import { briefDue, buildBrief, worldTop } from "./brief.ts";
 import { KEYWORD_LANGS } from "./classify.ts";
 import { discordPayload, postBrief } from "./discord.ts";
-import { fetchAll } from "./fetch.ts";
+import { fetchAll, fetchRotating } from "./fetch.ts";
 import { needsEnglish, toEnglish } from "./firefox.ts";
 import { llmFromEnv, translate } from "./ollama.ts";
 import { dedupe } from "./parse.ts";
 import { select, verdict } from "./select.ts";
 import { fetchCves, selectStories } from "./top.ts";
 
-// Der Mac startet alle 15 Minuten. Nach 11 Minuten ist Schluss, der Rest folgt im nächsten Lauf.
-const TRANSLATE_MS = 11 * 60 * 1000;
+// ROTATE=1: ein kurzer Umlauf pro Minute statt eines Abrufs aller Feeds. Was nicht fertig wird, folgt im nächsten Lauf.
+const rotate = process.env.ROTATE === "1";
+const TRANSLATE_MS = (rotate ? 0.75 : 11) * 60 * 1000;
 const ENGLISH_MS = 7 * 60 * 1000;
 const UNCLEAR_PER_COUNTRY = 8;
 const DAY = 24 * 60 * 60 * 1000;
@@ -57,9 +58,12 @@ if (oldNews && now.getTime() - Date.parse(oldNews.generatedAt) < freshMinutes * 
   process.exit(0);
 }
 
-const [results, alerts, topicResults, cves] = await Promise.all([fetchAll(feeds, now, cache), fetchAlerts(shapes, now), fetchAll(topicFeeds, now, cache), fetchCves()]);
+// Der allererste Lauf holt alles, sonst hätte jedes Land zunächst nur eine Quelle.
+const turn = rotate && Object.keys(cache.feeds).length > 0;
+const [results, alerts, topicResults, cves] = await Promise.all([turn ? fetchRotating(feeds, (f) => f.country, now, cache) : fetchAll(feeds, now, cache), fetchAlerts(shapes, now), turn ? fetchRotating(topicFeeds, (f) => f.topic, now, cache) : fetchAll(topicFeeds, now, cache), turn && oldTop && now.getMinutes() % 15 ? null : fetchCves()]);
 const failed = results.filter((r) => r.error);
-if (failed.length === feeds.length) throw new Error("Kein Feed erreichbar, alte Daten bleiben stehen");
+const asked = results.filter((r) => r.entry.at === now.toISOString());
+if (asked.every((r) => r.error)) throw new Error("Kein Feed erreichbar, alte Daten bleiben stehen");
 
 const byCountry = new Map<string, Raw[]>([...COVERED].map((iso) => [iso, []]));
 for (const { feed, entry } of results) byCountry.get(feed.country)?.push(...entry.articles.map((a) => ({ ...a })));
@@ -150,6 +154,7 @@ for (const { feed, error, entry } of failed) {
   const hours = Math.floor((now.getTime() - Date.parse(entry.downSince ?? now.toISOString())) / 3_600_000);
   console.error(`${hours >= 24 ? `SEIT ${hours} STUNDEN AUSGEFALLEN ` : ""}${feed.country} ${feed.source}: ${error}`);
 }
+console.log(`${asked.length} Feeds in ${new Set(asked.map((r) => r.feed.country)).size} Ländern abgefragt, ${asked.filter((r) => r.error).length} ohne Antwort`);
 const shown = Object.values(news.countries).map((c) => c.articles.length);
 console.log(`${shown.reduce((a, b) => a + b, 0)} Artikel, ${shown.filter(Boolean).length}/${COVERED.size} Länder, ${alerts.length} amtliche Warnungen, ${failed.length}/${feeds.length} Feeds ausgefallen`);
 console.log(`Weltweit ${top.world.length}, KI ${top.ai.length}, Cyber ${top.cyber.length}, CVE ${top.cves.length}, ${topicFailed.length}/${topicFeeds.length} Themen-Feeds ausgefallen`);

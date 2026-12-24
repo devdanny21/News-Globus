@@ -52,21 +52,37 @@ export async function fetchFeed<F extends Source>(feed: F, now: Date, old?: Entr
     if (res.status === 304) {
       // Kategorie und Kennzeichnung folgen immer der aktuellen Feed-Liste.
       const articles = kept.map((a) => ({ ...a, hint: feed.category, state: feed.state }));
-      return { feed, total: articles.length, entry: { etag: etag ?? old?.etag, modified: modified ?? old?.modified, articles } };
+      return { feed, total: articles.length, entry: { etag: etag ?? old?.etag, modified: modified ?? old?.modified, at: now.toISOString(), articles } };
     }
     if (!res.ok) {
       await res.body?.cancel();
       throw new Error(`HTTP ${res.status}`);
     }
     const { articles, total, sampleDate } = parseFeed(decode(await readLimited(res), res.headers.get("content-type")), feed, now);
-    return { feed, total, sampleDate, entry: { etag, modified, articles: articles.slice(0, PER_FEED) } };
+    return { feed, total, sampleDate, entry: { etag, modified, at: now.toISOString(), articles: articles.slice(0, PER_FEED) } };
   } catch (error) {
     const reason = error instanceof Error ? (error.cause instanceof Error ? error.cause.message : error.message) : String(error);
     return {
       feed, total: 0, error: reason.split("\n")[0]?.slice(0, 160) || "unbekannter Fehler",
-      entry: { ...old, downSince: old?.downSince ?? now.toISOString(), articles: kept },
+      entry: { ...old, at: now.toISOString(), downSince: old?.downSince ?? now.toISOString(), articles: kept },
     };
   }
+}
+
+/** Ein Umlauf: je Gruppe (Land oder Thema) die Quelle, die am längsten nicht dran war. Antwortet sie nicht, gleich die nächste. Der Rest kommt aus dem Cache. */
+export async function fetchRotating<F extends Source>(feeds: F[], group: (feed: F) => string, now: Date, cache: Cache): Promise<FeedResult<F>[]> {
+  const age = (f: F) => cache.feeds[f.url]?.at ?? "";
+  const queues = [...Map.groupBy(feeds, group).values()].map((list) => list.toSorted((a, b) => age(a).localeCompare(age(b))));
+  const fresh = new Map<string, FeedResult<F>>();
+  for (const turn of [0, 1]) {
+    const picks = queues.flatMap((q) => (turn > 0 && !fresh.get(q[turn - 1]!.url)?.error ? [] : q[turn] ?? []));
+    for (const result of await fetchAll(picks, now, cache, 16)) fresh.set(result.feed.url, result);
+  }
+  return feeds.map((feed) => {
+    const entry = cache.feeds[feed.url] ?? { articles: [] };
+    const articles = entry.articles.filter((a) => now.getTime() - Date.parse(a.publishedAt) < DAY).map((a) => ({ ...a, hint: feed.category, state: feed.state }));
+    return fresh.get(feed.url) ?? { feed, total: articles.length, entry: { ...entry, articles }, ...(entry.downSince && { error: "zuletzt nicht erreichbar" }) };
+  });
 }
 
 /** Höchstens `limit` Aufgaben zugleich und nie zwei mit demselben Schlüssel (hier: Domain). */
@@ -83,5 +99,5 @@ export async function poolByKey<T, R>(items: T[], limit: number, key: (item: T) 
   );
   return results;
 }
-export const fetchAll = <F extends Source>(feeds: F[], now: Date, cache?: Cache) =>
-  poolByKey(feeds, 8, (f) => new URL(f.url).hostname.replace(/^www\./, ""), (f) => fetchFeed(f, now, cache?.feeds[f.url]));
+export const fetchAll = <F extends Source>(feeds: F[], now: Date, cache?: Cache, limit = 8) =>
+  poolByKey(feeds, limit, (f) => new URL(f.url).hostname.replace(/^www\./, ""), (f) => fetchFeed(f, now, cache?.feeds[f.url]));

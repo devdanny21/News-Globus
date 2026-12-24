@@ -5,10 +5,10 @@ import GlobeGl, { type GlobeMethods } from "react-globe.gl";
 import * as THREE from "three";
 import cityList from "@/data/cities.json";
 import { TICK_MS, createArcs, type Arc, type Ring } from "@/lib/arcs";
-import { COVERED } from "@/lib/covered";
 import { countryAt, countryNear, type Shape } from "@/lib/geo";
 import { adaptRatio, isHandheld } from "@/lib/device";
-import { daylight, paintEarth, subsolarPoint } from "@/lib/sun";
+import { createEarth, loadEarth, zoomEarth } from "@/lib/earth";
+import { subsolarPoint } from "@/lib/sun";
 import type { City, Country, Lang } from "@/lib/types";
 
 const GEO = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/geo`;
@@ -22,7 +22,7 @@ const INTRO_MS = 2200;
 const START = { lat: 42, lng: 12 };
 const PANEL = 432;
 const LIGHT = 1.6;
-const SUN_MS = 5 * 60 * 1000;
+const SUN_MS = 60 * 1000;
 
 export type Target = { lat: number; lng: number; altitude: number; key: number };
 type Props = {
@@ -49,7 +49,7 @@ const ringColor = () => (t: number) => `rgba(255,140,50,${(1 - t) ** 1.5})`;
 const cityLat = (d: object) => (d as City).lat;
 const cityLng = (d: object) => (d as City).lng;
 const clearSide = () => "rgba(0,0,0,0)";
-const activeCap = () => "rgba(122,50,0,0.88)";
+const activeCap = () => "rgba(255,106,0,0.2)";
 const activeStroke = () => "#ff6a00";
 
 /** Alle Grenzen in einem einzigen Zeichenaufruf. */
@@ -66,37 +66,37 @@ function borderLines(g: GlobeMethods, shapes: Shape[]): THREE.LineSegments {
     }
   return new THREE.LineSegments(
     new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(positions, 3)),
-    new THREE.LineBasicMaterial({ color: "#5a5855", transparent: true, opacity: 0.75 }),
+    new THREE.LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.24 }),
   );
 }
 
-type Lights = { points: THREE.Points; flash: (city: City, on: boolean) => void; update: (sun: { lat: number; lng: number }) => void; dispose: () => void };
-/** Nachts leuchten die Städte, am Tag sind sie kaum zu sehen. */
+type Lights = { points: THREE.Points; flash: (city: City, on: boolean) => void; dispose: () => void };
+/** Städte sind unsichtbar (die echten Lichter kommen aus lib/earth.ts) und blitzen nur auf, wenn ein Bogen landet. */
 function cityLights(g: GlobeMethods, ratio: number): Lights {
-  const day = new THREE.Color("#3d2110");
-  const night = new THREE.Color("#f09a52");
-  const lit = new THREE.Color("#ffffff");
-  const base = CITIES.map(() => night.clone());
   const positions = CITIES.flatMap((c) => { const { x, y, z } = g.getCoords(c.lat, c.lng, 0.004); return [x, y, z]; });
   const colors = new THREE.Float32BufferAttribute(new Float32Array(CITIES.length * 3), 3);
-  const paint = (i: number, c: THREE.Color) => { colors.setXYZ(i, c.r, c.g, c.b); colors.needsUpdate = true; };
   const geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(positions, 3)).setAttribute("color", colors);
   const material = new THREE.PointsMaterial({ size: LIGHT * ratio, sizeAttenuation: false, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   return {
     points: new THREE.Points(geometry, material),
-    flash(city, on) { const i = CITIES.indexOf(city); paint(i, on ? lit : base[i]!); },
-    update(sun) { CITIES.forEach((c, i) => paint(i, base[i]!.copy(night).lerp(day, daylight(sun, c.lat, c.lng)))); },
+    flash(city, on) { const v = on ? 1 : 0; colors.setXYZ(CITIES.indexOf(city), v, v, v); colors.needsUpdate = true; },
     dispose() { geometry.dispose(); material.dispose(); },
   };
 }
 
 function starField(): THREE.Points {
-  const positions = Array.from({ length: 900 }, () => {
+  const positions = Array.from({ length: 1600 }, () => {
     const v = new THREE.Vector3().randomDirection().multiplyScalar(1500 + Math.random() * 1500);
     return [v.x, v.y, v.z];
   }).flat();
   const geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  return new THREE.Points(geometry, new THREE.PointsMaterial({ color: "#8a8a8a", size: 1.3, sizeAttenuation: false, transparent: true, opacity: 0.55 }));
+  // Wenige helle, viele schwache Sterne, manche bläulich oder warm.
+  const colors = Array.from({ length: 1600 }, () => {
+    const c = new THREE.Color().setHSL(Math.random() < 0.5 ? 0.6 : 0.09, 0.35, 0.12 + 0.75 * Math.random() ** 5);
+    return [c.r, c.g, c.b];
+  }).flat();
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  return new THREE.Points(geometry, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true }));
 }
 
 /** Größte Städte zuerst, nur die Vorderseite, ohne Überlappung. */
@@ -112,7 +112,7 @@ function visibleLabels(g: GlobeMethods, view: View, lang: Lang, width: number, h
     const { x, y } = g.getScreenCoords(c.lat, c.lng, 0.008);
     const w = c[lang].length * 8.5 + 24;
     const box: [number, number, number, number] = [x - w / 2, y - 26, x + w / 2, y + 4];
-    if (box[0] < 0 || box[2] > width || box[1] < 70 || box[3] > height) continue;
+    if (box[0] < 0 || box[2] > width || box[1] < 70 || box[3] > height - (width >= 768 ? 100 : 0)) continue;
     if (boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
     boxes.push(box);
     shown.push(c);
@@ -135,7 +135,7 @@ export default function Globe({ countries, lang, focus, pinned, target, onFocus,
   const [still] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [lite] = useState(isHandheld);
   const [renderer] = useState(() => ({ antialias: !lite, powerPreference: "high-performance" as const }));
-  const [material] = useState(() => new THREE.MeshBasicMaterial({ color: "#050505" }));
+  const [earth] = useState(createEarth);
   const asleep = useRef(false);
   const press = useRef<{ x: number; y: number; at: number } | null>(null);
   const wide = size.width >= 768;
@@ -201,38 +201,36 @@ export default function Globe({ countries, lang, focus, pinned, target, onFocus,
     };
   }, [ready, lite]);
 
-  // Länder, Grenzen und die echte Nachtseite. Alle fünf Minuten rückt die Dämmerung weiter.
+  // Graue Erde mit Straßen. Die Stadtlichter brennen dort, wo gerade wirklich Nacht ist.
+  useEffect(() => {
+    const g = globe.current;
+    if (!g || !ready) return;
+    const refresh = () => {
+      const { lat, lng } = subsolarPoint(new Date());
+      const { x, y, z } = g.getCoords(lat, lng, 0);
+      earth.sun.value.set(x, y, z).normalize();
+    };
+    refresh();
+    const timer = setInterval(refresh, SUN_MS);
+    const unload = loadEarth(earth, g.scene(), g.getCoords, lite, g.renderer().capabilities.maxTextureSize);
+    const controls = g.controls();
+    const zoom = () => zoomEarth(earth, g.pointOfView().altitude, g.renderer().getPixelRatio());
+    zoom();
+    controls.addEventListener("change", zoom);
+    return () => { clearInterval(timer); controls.removeEventListener("change", zoom); unload(); };
+  }, [ready, lite, earth]);
+
   useEffect(() => {
     const g = globe.current;
     if (!g || !ready || shapes.length === 0) return;
-    const canvas = document.createElement("canvas");
-    canvas.width = lite ? 2048 : 4096;
-    canvas.height = canvas.width / 2;
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = lite ? 2 : 8;
-    const refresh = () => {
-      const sun = subsolarPoint(new Date());
-      paintEarth(canvas, shapes, COVERED, sun);
-      texture.needsUpdate = true;
-      lights.current?.update(sun);
-    };
-    refresh();
-    material.color.set("#ffffff");
-    material.map = texture;
-    material.needsUpdate = true;
     const lines = borderLines(g, shapes);
     g.scene().add(lines);
-    const timer = setInterval(refresh, SUN_MS);
     return () => {
-      clearInterval(timer);
       g.scene().remove(lines);
       lines.geometry.dispose();
       (lines.material as THREE.Material).dispose();
-      material.map = null;
-      texture.dispose();
     };
-  }, [ready, shapes, lite, material]);
+  }, [ready, shapes]);
 
   // Handy mit fixiertem Land: Nach dem Anflug ruht der Globus, damit das Lesen flüssig bleibt. Berühren weckt ihn.
   useEffect(() => {
@@ -389,16 +387,16 @@ export default function Globe({ countries, lang, focus, pinned, target, onFocus,
       height={size.height}
       globeOffset={offset}
       backgroundColor="#000000"
-      globeMaterial={material}
-      atmosphereColor="#ff6a00"
-      atmosphereAltitude={0.11}
+      globeMaterial={earth.surface}
+      atmosphereColor="#3f8cff"
+      atmosphereAltitude={0.14}
       animateIn={false}
       onGlobeReady={() => setReady(true)}
       rendererConfig={renderer}
       enablePointerInteraction={false}
       polygonsData={active}
       polygonGeoJsonGeometry="geometry"
-      polygonAltitude={0.01}
+      polygonAltitude={0.0025}
       polygonCapCurvatureResolution={lite ? 10 : 5}
       polygonCapColor={activeCap}
       polygonSideColor={clearSide}

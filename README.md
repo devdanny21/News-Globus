@@ -9,7 +9,7 @@ Die orangefarbenen Bögen zwischen den Städten sind Dekoration, keine echten Da
 ## So hängt es zusammen
 
 ```
-Feeds ──> Worker (Mac alle 15 min, sonst GitHub Actions) ──> Branch „data“ ──> Seite auf GitHub Pages
+Feeds ──> Worker (Mac jede Minute, sonst GitHub Actions) ──> Branch „data“ ──> Seite auf GitHub Pages
                  └── Ollama/Gemma: Übersetzung, Tagesüberblick ──> Discord
 ```
 
@@ -48,22 +48,23 @@ cp .env.example .env    # OLLAMA_URL leer lassen oder auf http://host.docker.int
 docker compose up -d    # http://localhost:8080
 ```
 
-Der Worker läuft dann alle 15 Minuten im Container. Nicht zusammen mit dem Mac-Worker betreiben, sonst kommt der Tagesüberblick doppelt.
+Der Worker läuft dann jede Minute im Container. Nicht zusammen mit dem Mac-Worker betreiben, sonst kommt der Tagesüberblick doppelt.
 
 ## Entscheidungen
 
 | Thema | Entscheidung | Grund |
 | --- | --- | --- |
 | Neuaufbau | Dieser Code ist neu geschrieben. Der frühere Stand vom Mac war nie auf GitHub. | Das Repo enthielt nur die Lizenz. |
-| „Nimm meinen PC“ | Der Worker läuft auf dem Mac, GitHub Actions springt ein, wenn die Daten älter als 45 Minuten sind. | Übersetzen kostet so nichts und braucht keinen API-Schlüssel. |
+| „Nimm meinen PC“ | Der Worker läuft auf dem Mac, GitHub Actions springt ein, wenn die Daten älter als 4 Minuten sind. | Übersetzen kostet so nichts und braucht keinen API-Schlüssel. |
 | Ohne Mac | Fremdsprachige Titel erscheinen auf Englisch, nicht auf Deutsch. Der Überblick zeigt dann Schlagzeilen statt Sätze. | Für das Modell sind die kostenlosen Actions-Rechner zu langsam. |
 | Übersetzung ins Englische | Titel, die nicht Deutsch oder Englisch sind, übersetzt der Worker selbst mit Mozillas Firefox-Modellen (MPL-2.0). Luxemburgisch hat kein Modell und bleibt im Original. | Kostenlos, ohne Schlüssel, läuft auch auf GitHub: rund zehn Titel pro Sekunde. |
-| Übersetzung mit Gemma | Zusätzlich auf dem Mac: jeder Titel nach EN und DE, außer in die eigene Sprache. Immer zehn Titel pro Anfrage, höchstens 11 Minuten pro Lauf. | Einzeln abgefragt dauerte es zuletzt etwa 3 Sekunden pro Titel. |
+| Übersetzung mit Gemma | Zusätzlich auf dem Mac: jeder Titel nach EN und DE, außer in die eigene Sprache. Immer zehn Titel pro Anfrage, höchstens 45 Sekunden pro Umlauf. | Einzeln abgefragt dauerte es zuletzt etwa 3 Sekunden pro Titel. |
+| Minutentakt | Auf Mac und Server fragt der Worker jede Minute für jedes Land eine Quelle ab: die, die am längsten nicht dran war. Fällt sie aus, sofort die nächste. | Alle 368 Feeds pro Minute wären über 500.000 Anfragen am Tag, dann sperren die Verlage. |
 | 10 Uhr | Berliner Zeit, Sommer wie Winter. Der erste Lauf ab 10 Uhr erstellt den Überblick, einmal pro Tag. | GitHub startet geplante Läufe oft verspätet. |
 | Auswahl im Überblick | Themen, über die mehrere Quellen und Länder berichten, stehen oben, Politik und Alerts vor Finanzen und Tech. Das Modell wählt daraus drei je Region und formuliert sie. | Links und Quellen kommen immer aus dem Feed, nie vom Modell. |
-| Weiße Punkte | Entfernt. Großstädte sind winzige orangefarbene Lichter. | Die Punkte waren zu groß und haben gestört. |
-| Tag und Nacht | Der Globus zeigt die echte Nachtseite, dort leuchten die Städte. Der Sonnenstand wird im Browser berechnet. | Gibt dem schwarzen Globus Tiefe und sagt etwas aus. |
-| Handy | Touch-Geräte mit kleinem Bildschirm bekommen einfachere Grenzen, weniger Bögen, kein Weichzeichnen und höchstens 1,5-fache Auflösung. Ist ein Land fixiert, ruht der Globus. | Mittelklasse-Handys haben sonst geruckelt. |
+| Globus | Schwarz-grau mit Relief und echten Straßen als feinen Linien, blauer Rand | Vorgabe. Straßen sind Linien statt Bild, deshalb bleiben sie beim Zoomen scharf. |
+| Lichter | 45.000 winzige gelbe Punkte an den hellen Stellen der NASA-Nachtaufnahme, nur wo gerade Nacht ist. Der Sonnenstand wird im Browser berechnet. | Zeigt, wo wirklich Licht brennt, statt Punkte zu erfinden. |
+| Handy | Touch-Geräte mit kleinem Bildschirm bekommen einfachere Grenzen, nur Hauptstraßen, weniger Lichter und Bögen, kein Weichzeichnen und höchstens 1,5-fache Auflösung. Ist ein Land fixiert, ruht der Globus. | Mittelklasse-Handys haben sonst geruckelt. |
 | Auflösung | Wird automatisch gesenkt, wenn die Bildrate unter 45 fällt | Hilft auf jedem schwachen Gerät, auch am PC. |
 | Klick neben Kleinstaaten | Vatikan, San Marino und Monaco nur bei direktem Treffer | Sonst landete ein Klick auf Italien im Vatikan. |
 | Kurse | Offizielle TradingView-Widgets, erst nach einem Klick auf „Kurse laden“ | Sonst ginge die IP-Adresse jedes Besuchers ungefragt an TradingView. |
@@ -81,6 +82,7 @@ Der Worker läuft dann alle 15 Minuten im Container. Nicht zusammen mit dem Mac-
 
 ## Grenzen
 
+- Jede Minute geht nur auf einem Rechner, der durchläuft. GitHub erlaubt höchstens alle 5 Minuten, und GitHub Pages zeigt neue Daten bis zu 5 Minuten verspätet.
 - GitHub lässt geplante Läufe oft aus: am ersten Tag startete in neun Stunden nur einer. Pünktlich um 10 Uhr ist nur der Mac.
 - Manche Seiten sperren einzelne GitHub-Rechner. Die Zahl aktiver Feeds schwankt deshalb von Lauf zu Lauf.
 - Feeds ändern sich. Welche gerade liefern, steht nach `npm run check:feeds` in `COVERAGE.md`.
@@ -90,4 +92,4 @@ Der Worker läuft dann alle 15 Minuten im Container. Nicht zusammen mit dem Mac-
 
 ## Quellen
 
-Ländergrenzen: [Natural Earth](https://www.naturalearthdata.com), gemeinfrei. Lizenz des Codes: Apache 2.0.
+Ländergrenzen und Straßen: [Natural Earth](https://www.naturalearthdata.com), gemeinfrei. Relief und Nachtlichter: NASA Earth Observatory (Blue Marble, Black Marble 2016), aufbereitet mit `scripts/build-earth.py`. Lizenz des Codes: Apache 2.0.

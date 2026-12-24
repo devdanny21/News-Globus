@@ -84,7 +84,7 @@ export const Cache = z.object({
   feeds: z.record(z.string(), z.object({
     etag: z.string().optional(),
     modified: z.string().optional(),
-    downSince: z.iso.datetime().optional(),
+    downSince: z.iso.datetime().optional(), at: z.string().optional(),
     articles: z.array(Raw),
   })),
   titles: z.record(z.string(), z.object({ title: z.string(), en: z.string().optional(), de: z.string().optional() })),

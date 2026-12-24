@@ -110,7 +110,7 @@ export function App() {
           </div>
         </div>
         {gl && (
-          <nav aria-label={t.regions} className={`${pinned || page ? "max-md:hidden" : ""} fade-edge pointer-events-auto mt-2 -mr-4 flex max-w-[100vw] gap-1 overflow-x-auto pr-8 [scrollbar-width:none] md:fixed md:bottom-5 md:left-5 md:mt-0 md:mr-0 md:max-w-none md:pr-0`}>
+          <nav aria-label={t.regions} className={`${pinned || page ? "max-md:hidden" : ""} fade-edge pointer-events-auto mt-2 -mr-4 flex max-w-[100vw] gap-1 overflow-x-auto pr-8 [scrollbar-width:none] md:fixed md:bottom-5 md:left-5 md:mt-0 md:mr-0 md:max-w-none md:pr-0 md:[text-shadow:0_0_6px_#000,0_0_2px_#000]`}>
             {(Object.keys(VIEWS) as Region[]).map((r) => (
               <button key={r} onClick={() => { setPinned(false); fly(VIEWS[r]!); }} className="h-10 shrink-0 rounded-full px-3 text-sm font-medium text-ash text-shadow-[0_0_6px_#000] hover:bg-white/10 hover:text-paper">{r === "eu" ? "EU" : regionNames[lang][r]}</button>
             ))}
