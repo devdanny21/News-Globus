@@ -9,6 +9,7 @@ import { briefDue, buildBrief, worldTop } from "./brief.ts";
 import { KEYWORD_LANGS } from "./classify.ts";
 import { discordPayload, postBrief } from "./discord.ts";
 import { fetchAll } from "./fetch.ts";
+import { needsEnglish, toEnglish } from "./firefox.ts";
 import { llmFromEnv, translate } from "./ollama.ts";
 import { dedupe } from "./parse.ts";
 import { select, verdict } from "./select.ts";
@@ -16,6 +17,7 @@ import { fetchCves, selectStories } from "./top.ts";
 
 // Der Mac startet alle 15 Minuten. Nach 11 Minuten ist Schluss, der Rest folgt im nächsten Lauf.
 const TRANSLATE_MS = 11 * 60 * 1000;
+const ENGLISH_MS = 7 * 60 * 1000;
 const UNCLEAR_PER_COUNTRY = 8;
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -79,6 +81,21 @@ const build = (): News => ({
   countries: Object.fromEntries([...byCountry].map(([iso, list]) => [iso, { down: isDown(iso), articles: select(list) }])),
 });
 let news = build();
+
+// Alles, was nicht Deutsch oder Englisch ist, geht zuerst ins Englische: sichtbare Titel und solche, die sich nur übersetzt einordnen lassen.
+try {
+  const deadline = Date.now() + ENGLISH_MS;
+  let done = 0;
+  for (const round of [1, 2]) {
+    const shown = new Set(Object.values(news.countries).flatMap((c) => c.articles.map((a) => a.id)));
+    const wanted = [...byCountry.values()].flat().filter((a) => shown.has(a.id) || (round === 1 && !KEYWORD_LANGS.has(a.lang)));
+    done += await toEnglish(wanted.filter(needsEnglish), env.MODEL_DIR || ".cache/models", deadline);
+    news = build();
+  }
+  console.log(`${done} Titel ins Englische übersetzt`);
+} catch (error) {
+  console.error(`Übersetzung ausgefallen: ${error instanceof Error ? error.message : error}`);
+}
 const buildTop = (): Top => ({
   generatedAt: now.toISOString(), world: worldTop(news), ai: selectStories(byTopic.ai), cyber: selectStories(byTopic.cyber), cves: cves ?? oldTop?.cves ?? [],
 });

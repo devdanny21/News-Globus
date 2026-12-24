@@ -9,7 +9,8 @@ services:
     init: true
     env_file: [{ path: .env, required: false }]
     extra_hosts: ["host.docker.internal:host-gateway"]
-    volumes: ["data:/data"]
+    volumes: ["data:/data", "models:/models"]
     restart: unless-stopped
 volumes:
   data:
+  models:

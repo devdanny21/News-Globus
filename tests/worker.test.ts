@@ -1,3 +1,4 @@
+import { needsEnglish } from "../worker/firefox.ts";
 import assert from "node:assert/strict";
 import { parseKev, selectStories } from "../worker/top.ts";
 import { readFileSync } from "node:fs";
@@ -263,4 +264,14 @@ test("Themen: mehrere Quellen zuerst, höchstens drei je Quelle", () => {
   const stories = selectStories([...many, article({ id: "y", title: "charlie delta today", source: "B" })]);
   assert.equal(stories[0]?.sources, 2);
   assert.ok(stories.filter((s) => s.source === "A").length <= 3);
+});
+
+test("Fremdsprachiges erscheint auf Englisch, Deutsch und Englisch bleiben im Original", () => {
+  const fr = article({ id: "f", title: "Bonjour", lang: "fr", en: "Hello" });
+  assert.deepEqual(localTitle(fr, "de"), { text: "Hello", lang: "en", translated: true });
+  assert.equal(localTitle({ ...fr, de: "Hallo" }, "de").text, "Hallo");
+  assert.equal(localTitle(article({ id: "g", title: "Hallo", lang: "de" }), "en").text, "Hallo");
+  assert.equal(needsEnglish(fr), false);
+  assert.equal(needsEnglish({ ...fr, en: undefined }), true);
+  assert.equal(needsEnglish(article({ id: "g", title: "Hallo", lang: "de" })), false);
 });

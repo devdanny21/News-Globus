@@ -94,8 +94,9 @@ export type Cache = z.infer<typeof Cache>;
 export type City = { en: string; de: string; lat: number; lng: number; pop: number };
 export type Country = { iso: string; en: string; de: string; region: Region; lat: number; lng: number; span: number };
 
-/** Titel in der gewünschten Sprache; ohne Übersetzung bleibt das Original stehen. */
+/** Titel in der gewünschten Sprache. Fehlt Deutsch, steht dort Englisch; Deutsch und Englisch bleiben sonst im Original. */
 export function localTitle(a: Pick<Article, "title" | "lang" | "en" | "de">, lang: Lang): { text: string; lang: string; translated: boolean } {
   const translated = a.lang === lang ? undefined : a[lang];
-  return translated ? { text: translated, lang, translated: true } : { text: a.title, lang: a.lang, translated: false };
+  if (translated) return { text: translated, lang, translated: true };
+  return a.lang !== "de" && a.lang !== "en" && a.en ? { text: a.en, lang: "en", translated: true } : { text: a.title, lang: a.lang, translated: false };
 }

@@ -11,5 +11,5 @@ FROM nginx:alpine AS web
 COPY --from=build /app/out /usr/share/nginx/html
 
 FROM base AS worker
-ENV DATA_DIR=/data
+ENV DATA_DIR=/data MODEL_DIR=/models
 CMD ["sh", "-c", "while true; do npm run --silent worker || true; sleep 900; done"]

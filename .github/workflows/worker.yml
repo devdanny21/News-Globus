@@ -1,5 +1,5 @@
 name: Nachrichten abrufen
-# Ersatz, falls der Mac aus ist: ohne Übersetzung, nur wenn die Daten älter als 45 Minuten sind.
+# Ersatz, falls der Mac aus ist: mit englischer, aber ohne deutsche Übersetzung, nur wenn die Daten älter als 45 Minuten sind.
 on:
   schedule:
     # GitHub lässt viele geplante Läufe aus, deshalb mehrere Versuche pro Stunde.
@@ -16,6 +16,10 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
+      # Übersetzungsmodelle einmal im Monat neu laden, sonst aus dem Zwischenspeicher.
+      - run: echo "MONTH=$(date +%Y-%m)" >> "$GITHUB_ENV"
+      - uses: actions/cache@v6
+        with: { path: .cache/models, key: "models-${{ env.MONTH }}", restore-keys: models- }
       - run: scripts/publish-data.sh
         env:
           SKIP_IF_FRESH_MINUTES: ${{ github.event_name == 'schedule' && '45' || '0' }}

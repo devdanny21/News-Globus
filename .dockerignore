@@ -4,3 +4,4 @@ out
 .git
 .env
 public/data
+.cache

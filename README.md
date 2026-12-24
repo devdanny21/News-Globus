@@ -56,8 +56,9 @@ Der Worker läuft dann alle 15 Minuten im Container. Nicht zusammen mit dem Mac-
 | --- | --- | --- |
 | Neuaufbau | Dieser Code ist neu geschrieben. Der frühere Stand vom Mac war nie auf GitHub. | Das Repo enthielt nur die Lizenz. |
 | „Nimm meinen PC“ | Der Worker läuft auf dem Mac, GitHub Actions springt ein, wenn die Daten älter als 45 Minuten sind. | Übersetzen kostet so nichts und braucht keinen API-Schlüssel. |
-| Ohne Mac | Neue Titel bleiben im Original, vorhandene Übersetzungen bleiben erhalten. Der Überblick zeigt dann Schlagzeilen statt Sätze. | Für das Modell sind die kostenlosen Actions-Rechner zu langsam. |
-| Übersetzung | Jeder Titel nach EN und DE, außer in die eigene Sprache. Immer zehn Titel pro Anfrage, höchstens 11 Minuten pro Lauf. | Einzeln abgefragt dauerte es zuletzt etwa 3 Sekunden pro Titel. |
+| Ohne Mac | Fremdsprachige Titel erscheinen auf Englisch, nicht auf Deutsch. Der Überblick zeigt dann Schlagzeilen statt Sätze. | Für das Modell sind die kostenlosen Actions-Rechner zu langsam. |
+| Übersetzung ins Englische | Titel, die nicht Deutsch oder Englisch sind, übersetzt der Worker selbst mit Mozillas Firefox-Modellen (MPL-2.0). Luxemburgisch hat kein Modell und bleibt im Original. | Kostenlos, ohne Schlüssel, läuft auch auf GitHub: rund zehn Titel pro Sekunde. |
+| Übersetzung mit Gemma | Zusätzlich auf dem Mac: jeder Titel nach EN und DE, außer in die eigene Sprache. Immer zehn Titel pro Anfrage, höchstens 11 Minuten pro Lauf. | Einzeln abgefragt dauerte es zuletzt etwa 3 Sekunden pro Titel. |
 | 10 Uhr | Berliner Zeit, Sommer wie Winter. Der erste Lauf ab 10 Uhr erstellt den Überblick, einmal pro Tag. | GitHub startet geplante Läufe oft verspätet. |
 | Auswahl im Überblick | Themen, über die mehrere Quellen und Länder berichten, stehen oben, Politik und Alerts vor Finanzen und Tech. Das Modell wählt daraus drei je Region und formuliert sie. | Links und Quellen kommen immer aus dem Feed, nie vom Modell. |
 | Weiße Punkte | Entfernt. Großstädte sind winzige orangefarbene Lichter. | Die Punkte waren zu groß und haben gestört. |
@@ -82,10 +83,9 @@ Der Worker läuft dann alle 15 Minuten im Container. Nicht zusammen mit dem Mac-
 
 - GitHub lässt geplante Läufe oft aus: am ersten Tag startete in neun Stunden nur einer. Pünktlich um 10 Uhr ist nur der Mac.
 - Manche Seiten sperren einzelne GitHub-Rechner. Die Zahl aktiver Feeds schwankt deshalb von Lauf zu Lauf.
-- Ohne den Mac bleiben Länder leer, deren Meldungen sich erst übersetzt einordnen lassen, zuletzt Suriname.
 - Feeds ändern sich. Welche gerade liefern, steht nach `npm run check:feeds` in `COVERAGE.md`.
 - Die Seite zeigt nur Titel, Quelle und Link. Die Rechte an den Titeln liegen bei den Verlagen; ihre Nutzungsbedingungen wurden nicht einzeln geprüft.
-- Übersetzungen und Überblick stammen von einem Sprachmodell und können falsch sein. Das Original steht deshalb immer dabei.
+- Übersetzungen und Überblick stammen von einem Sprachmodell und können falsch sein. Im Länder-Panel steht das Original deshalb immer dabei.
 - GitHub schaltet geplante Läufe nach 60 Tagen ohne Aktivität im Repo ab.
 
 ## Quellen
