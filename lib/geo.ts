@@ -28,7 +28,7 @@ export function countryNear(shapes: Shape[], countries: Iterable<Country>, lat: 
 }
 
 /** Kamerahöhe, bei der das Land gut ins Bild passt: Malta nah, Russland fern. */
-export const altitudeFor = (span: number, narrow = false) => Math.min(narrow ? 2.2 : 1.7, Math.max(0.1, span / (narrow ? 22 : 34)));
+export const altitudeFor = (span: number, narrow = false) => Math.min(narrow ? 2.2 : 1.7, Math.max(0.1, span / (narrow ? 16 : 34)));
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
