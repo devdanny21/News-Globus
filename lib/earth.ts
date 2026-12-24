@@ -2,8 +2,6 @@ import * as THREE from "three";
 
 const BASE = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/earth`;
 const ROAD_STEP = 0.015; // wie in scripts/build-earth.py
-const PHONE_ROADS = 251_130; // Hauptstraßen stehen in roads.bin zuerst
-const PHONE_LIGHTS = 22_000;
 
 const SURFACE = /* glsl */ `
 varying vec3 vWorld;
@@ -44,7 +42,7 @@ varying float vGlow;
 void main() {
   float night = 1.0 - smoothstep(-0.12, 0.06, dot(normalize(position), sun));
   // Am Rand der Kugel lägen sonst alle Punkte übereinander.
-  float facing = smoothstep(0.05, 0.4, dot(normalize(position), normalize(cameraPosition - position)));
+  float facing = smoothstep(0.08, 0.5, dot(normalize(position), normalize(cameraPosition - position)));
   vGlow = night * facing * strength * (0.3 + 0.7 * sqrt(glow));
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   gl_PointSize = night > 0.0 ? size * (0.8 + 0.9 * glow) : 0.0;
@@ -83,11 +81,10 @@ export function zoomEarth(earth: Earth, altitude: number, ratio: number): void {
 }
 
 /** Straßen als Linienstücke. Format siehe scripts/build-earth.py. */
-export function readRoads(buffer: ArrayBuffer, limit: number, place: Place): Float32Array {
+export function readRoads(buffer: ArrayBuffer, place: Place): Float32Array {
   const view = new DataView(buffer);
-  const end = Math.min(limit, buffer.byteLength);
   const out: number[] = [];
-  for (let at = 0; at < end; ) {
+  for (let at = 0; at < buffer.byteLength; ) {
     let lng = view.getInt16(at, true);
     let lat = view.getInt16(at + 2, true);
     const steps = view.getUint16(at + 4, true);
@@ -104,9 +101,9 @@ export function readRoads(buffer: ArrayBuffer, limit: number, place: Place): Flo
   return new Float32Array(out);
 }
 
-export function readLights(buffer: ArrayBuffer, limit: number, place: Place): { position: Float32Array; glow: Float32Array } {
+export function readLights(buffer: ArrayBuffer, place: Place): { position: Float32Array; glow: Float32Array } {
   const raw = new Int16Array(buffer);
-  const count = Math.min(limit, raw.length / 3);
+  const count = raw.length / 3;
   const position = new Float32Array(count * 3);
   const glow = new Float32Array(count);
   for (let i = 0; i < count; i++) {
@@ -147,13 +144,13 @@ export function loadEarth(earth: Earth, scene: THREE.Scene, place: Place, lite: 
     free(old);
   };
   const lights = async () => {
-    const { position, glow } = readLights(await (await get("lights.bin", signal)).arrayBuffer(), lite ? PHONE_LIGHTS : Infinity, place);
+    const { position, glow } = readLights(await (await get(lite ? "lights-lite.bin" : "lights.bin", signal)).arrayBuffer(), place);
     if (signal.aborted) return;
     const geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(position, 3)).setAttribute("glow", new THREE.BufferAttribute(glow, 1));
     add(new THREE.Points(geometry, earth.lights));
   };
   const roads = async () => {
-    const lines = readRoads(await (await get("roads.bin", signal)).arrayBuffer(), lite ? PHONE_ROADS : Infinity, place);
+    const lines = readRoads(await (await get(lite ? "roads-lite.bin" : "roads.bin", signal)).arrayBuffer(), place);
     if (signal.aborted) return;
     add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(lines, 3)), earth.roads));
   };

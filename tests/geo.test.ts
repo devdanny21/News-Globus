@@ -97,11 +97,11 @@ test("Klick auf Italien trifft Italien, Kleinstaaten bleiben erreichbar", () => 
 test("Straßen und Lichter liegen auf der Karte, Berlin leuchtet", () => {
   const file = (name: string) => { const b = readFileSync(`public/earth/${name}`); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; };
   const flat = (lat: number, lng: number) => { assert.ok(Math.abs(lat) <= 90 && Math.abs(lng) <= 181, `${lat},${lng}`); return { x: lng, y: lat, z: 0 }; };
-  const all = readRoads(file("roads.bin"), Infinity, flat);
-  const main = readRoads(file("roads.bin"), 251_130, flat);
+  const all = readRoads(file("roads.bin"), flat);
+  const main = readRoads(file("roads-lite.bin"), flat);
   assert.ok(main.length > 100_000 && all.length > main.length);
-  const { position, glow } = readLights(file("lights.bin"), 100, flat);
-  assert.equal(glow.length, 100);
-  const every = readLights(file("lights.bin"), Infinity, flat).position;
-  assert.ok(position.length === 300 && every.some((lng, i) => i % 3 === 0 && Math.hypot(lng - 13.4, every[i + 1]! - 52.5) < 0.2));
+  const { position, glow } = readLights(file("lights-lite.bin"), flat);
+  assert.equal(glow.length, 22_000);
+  const every = readLights(file("lights.bin"), flat).position;
+  assert.ok(position.length === 66_000 && every.some((lng, i) => i % 3 === 0 && Math.hypot(lng - 13.4, every[i + 1]! - 52.5) < 0.2));
 });

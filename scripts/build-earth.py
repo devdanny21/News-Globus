@@ -50,6 +50,7 @@ def lights(path):
     lng = (xs * cell + spot % cell + 0.5) / w * 360 - 180
     data = np.stack([lng / 180 * 32767, lat / 180 * 32767, value / value.max() * 32767], 1).astype("<i2")
     data.tofile(f"{OUT}/lights.bin")
+    data[:22000].tofile(f"{OUT}/lights-lite.bin")  # fürs Handy
     print(len(data), "Lichter")
 
 
@@ -100,6 +101,7 @@ def roads(path):
         if rank <= 6:
             main = len(out)
     open(f"{OUT}/roads.bin", "wb").write(out)
+    open(f"{OUT}/roads-lite.bin", "wb").write(out[:main])  # fürs Handy nur Hauptstraßen
     print(len(lines), "Straßen,", points, "Schritte, Hauptstraßen bis Byte", main)
 
 

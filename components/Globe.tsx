@@ -174,14 +174,17 @@ export default function Globe({ countries, lang, focus, pinned, target, onFocus,
     document.addEventListener("visibilitychange", visibility);
     // Misst alle zwei Sekunden die Bildrate und senkt bei Bedarf die Auflösung.
     let frames = 0;
-    let since = performance.now() + 3000;
+    let since = performance.now() + 7000; // erst nach dem Laden, sonst bliebe das Bild grundlos unscharf
+    let slow = 0;
     let raf = requestAnimationFrame(function count(time) {
       raf = requestAnimationFrame(count);
       if (document.hidden || asleep.current || time < since) { frames = 0; since = Math.max(since, time); return; }
       frames++;
       const span = time - since;
       if (span < 2000) return;
-      const next = adaptRatio(ratio, (frames * 1000) / span);
+      const lower = adaptRatio(ratio, (frames * 1000) / span);
+      slow = lower === ratio ? 0 : slow + 1;
+      const next = slow >= 2 ? lower : ratio; // ein einzelner Ruckler zählt nicht
       if (next !== ratio) {
         ratio = next;
         applyRatio();
