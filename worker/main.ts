@@ -86,7 +86,8 @@ let news = build();
 try {
   const deadline = Date.now() + ENGLISH_MS;
   let done = 0;
-  for (const round of [1, 2]) {
+  // Übersetztes sortiert sich neu ein, dadurch rücken Titel nach. Nach wenigen Runden ist Ruhe.
+  for (const round of [1, 2, 3, 4, 5]) {
     const shown = new Set(Object.values(news.countries).flatMap((c) => c.articles.map((a) => a.id)));
     const wanted = [...byCountry.values()].flat().filter((a) => shown.has(a.id) || (round === 1 && !KEYWORD_LANGS.has(a.lang)));
     done += await toEnglish(wanted.filter(needsEnglish), env.MODEL_DIR || ".cache/models", deadline);
