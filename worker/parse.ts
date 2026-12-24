@@ -59,7 +59,7 @@ function linkOf(entry: Node): string {
 }
 
 /** RSS 2.0, RSS 1.0 (RDF) und Atom. Wirft, wenn das Dokument kein Feed ist. */
-export function parseFeed(xml: string, feed: Feed, now: Date): { total: number; articles: Article[] } {
+export function parseFeed(xml: string, feed: Feed, now: Date): { total: number; articles: Article[]; sampleDate?: string } {
   const doc: unknown = parser.parse(xml);
   const root = isNode(doc) ? doc : {};
   const rss = isNode(root.rss) ? root.rss.channel : undefined;
@@ -68,10 +68,11 @@ export function parseFeed(xml: string, feed: Feed, now: Date): { total: number; 
   if (!isNode(rss) && !isNode(rdf) && !isNode(root.feed)) throw new Error("kein RSS/Atom");
 
   const entries = list(holder).filter(isNode);
+  const dateOf = (entry: Node) => text(entry.pubDate ?? entry.published ?? entry["dc:date"] ?? entry.updated);
   const articles = entries.flatMap((entry): Article[] => {
     const title = cleanTitle(text(entry.title));
     const url = cleanUrl(linkOf(entry), feed.url);
-    const time = Date.parse(text(entry.pubDate ?? entry.published ?? entry["dc:date"] ?? entry.updated));
+    const time = Date.parse(dateOf(entry));
     if (!title || !url || Number.isNaN(time)) return [];
     const age = now.getTime() - time;
     if (age > DAY || age < -10 * 60 * 1000) return [];
@@ -90,7 +91,7 @@ export function parseFeed(xml: string, feed: Feed, now: Date): { total: number; 
       },
     ];
   });
-  return { total: entries.length, articles };
+  return { total: entries.length, articles, sampleDate: entries[0] && dateOf(entries[0]) };
 }
 
 export const titleKey = (title: string) => title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();

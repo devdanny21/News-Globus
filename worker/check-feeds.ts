@@ -11,7 +11,7 @@ const now = new Date();
 const results = await pool(feeds, 12, (feed) => fetchFeed(feed, now));
 
 for (const r of results)
-  console.log(`FEED\t${r.error ? "FAIL" : r.articles.length ? "OK" : "STALE"}\t${r.feed.country}\t${r.feed.source}\t${r.total}\t${r.articles.length}\t${r.feed.url}\t${r.error ?? ""}`);
+  console.log(`FEED\t${r.error ? "FAIL" : r.articles.length ? "OK" : "STALE"}\t${r.feed.country}\t${r.feed.source}\t${r.total}\t${r.articles.length}\t${r.feed.url}\t${r.error ?? (r.articles.length ? "" : `erstes Datum: „${r.sampleDate ?? "kein Eintrag"}“`)}`);
 
 const rows = [...new Set(feeds.map((f) => f.country))].sort().map((iso) => {
   const own = results.filter((r) => r.feed.country === iso);

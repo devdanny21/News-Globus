@@ -14,4 +14,4 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run check:feeds
-      - run: cat COVERAGE.md >> "$GITHUB_STEP_SUMMARY"
+      - run: tee -a "$GITHUB_STEP_SUMMARY" < COVERAGE.md

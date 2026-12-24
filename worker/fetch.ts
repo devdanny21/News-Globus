@@ -25,7 +25,7 @@ async function readLimited(res: Response): Promise<Uint8Array> {
   return Buffer.concat(chunks);
 }
 
-export type FeedResult = { feed: Feed; total: number; articles: Article[]; error?: string };
+export type FeedResult = { feed: Feed; total: number; articles: Article[]; sampleDate?: string; error?: string };
 
 export async function fetchFeed(feed: Feed, now: Date): Promise<FeedResult> {
   try {
