@@ -10,6 +10,9 @@ const KEV = "https://raw.githubusercontent.com/cisagov/kev-data/develop/known_ex
 const CVES = 8;
 const STORIES = 10;
 const PER_SOURCE = 3;
+const AD = /^(anzeige|sponsored|advertorial|webinar|heise-angebot)\b/i;
+/** Was sofort jemanden betreffen kann, zählt wie eine zusätzliche Quelle. */
+const URGENT = /\b(critical|unpatched|zero-?day|0-?day|actively exploited|attackers exploit|exploited|emergency|kritische?r?n?|ausgenutzt|notfall)\b|CVSS (9|10)/i;
 
 const Catalog = z.object({
   vulnerabilities: z.array(z.object({
@@ -46,10 +49,12 @@ export async function fetchCves(): Promise<Cve[] | null> {
   }
 }
 
+const weight = (s: Story) => s.sources + (URGENT.test(s.title) ? 1 : 0);
+
 /** Fasst Gleiches zusammen: zuerst, worüber mehrere Quellen berichten, dann das Neueste. Keine Quelle füllt die Liste allein. */
 export function selectStories(raw: Raw[]): Story[] {
   const groups: { words: Set<string>; sources: Set<string>; article: Raw }[] = [];
-  for (const a of dedupe(raw)) {
+  for (const a of dedupe(raw).filter((a) => !AD.test(a.title))) {
     const words = tokens(a.en ?? a.title);
     const group = groups.find((g) => similar(g.words, words));
     if (group) group.sources.add(a.source);
@@ -58,7 +63,7 @@ export function selectStories(raw: Raw[]): Story[] {
   const used = new Map<string, number>();
   return groups
     .map(({ article, sources }) => ({ ...Story.parse({ ...article, sources: sources.size }) }))
-    .toSorted((a, b) => b.sources - a.sources || b.publishedAt.localeCompare(a.publishedAt))
+    .toSorted((a, b) => weight(b) - weight(a) || b.publishedAt.localeCompare(a.publishedAt))
     .filter((a) => {
       const n = (used.get(a.source) ?? 0) + 1;
       used.set(a.source, n);

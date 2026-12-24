@@ -1,6 +1,5 @@
 [
 {"topic": "ai", "source": "The Decoder", "url": "https://the-decoder.de/feed/", "lang": "de"},
-{"topic": "ai", "source": "The Decoder", "url": "https://the-decoder.com/feed/", "lang": "en"},
 {"topic": "ai", "source": "TechCrunch", "url": "https://techcrunch.com/category/artificial-intelligence/feed/", "lang": "en"},
 {"topic": "ai", "source": "The Verge", "url": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml", "lang": "en"},
 {"topic": "ai", "source": "Ars Technica", "url": "https://arstechnica.com/ai/feed/", "lang": "en"},

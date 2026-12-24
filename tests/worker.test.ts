@@ -249,6 +249,15 @@ test("CISA-Katalog: neueste zuerst, saubere Namen, falsche CVE-Nummern fallen au
   assert.throws(() => parseKev({ vulnerabilities: [v("javascript:1", "2026-12-01")] }));
 });
 
+test("Themen: Anzeigen fallen weg, Dringendes steht oben", () => {
+  const stories = selectStories([
+    article({ id: "1", title: "Anzeige: Microsoft 365 konfigurieren" }),
+    article({ id: "2", title: "MoneyGram agrees settlement" }),
+    article({ id: "3", title: "Attackers exploit Trellix flaws, CVSS 10.0", source: "B" }),
+  ]);
+  assert.deepEqual(stories.map((s) => s.id), ["3", "2"]);
+});
+
 test("Themen: mehrere Quellen zuerst, höchstens drei je Quelle", () => {
   const many = ["alpha bravo", "charlie delta", "echoes foxtrot", "golfing hotels", "indigo juliett"].map((title, i) => article({ id: `x${i}`, title, source: "A" }));
   const stories = selectStories([...many, article({ id: "y", title: "charlie delta today", source: "B" })]);
