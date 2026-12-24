@@ -1,8 +1,13 @@
-import type { Article, Feed } from "../lib/types.ts";
+import type { Cache, Feed, Raw } from "../lib/types.ts";
 import { parseFeed } from "./parse.ts";
 
 const MAX_BYTES = 5_000_000;
-const TIMEOUT_MS = 20_000;
+const TIMEOUT_MS = 10_000;
+const DAY = 24 * 60 * 60 * 1000;
+const PER_FEED = 40;
+
+export const USER_AGENT = "Mozilla/5.0 (compatible; news-globus RSS reader)";
+type Entry = Cache["feeds"][string];
 
 export function decode(bytes: Uint8Array, contentType: string | null): string {
   const head = new TextDecoder("latin1").decode(bytes.subarray(0, 200));
@@ -14,7 +19,7 @@ export function decode(bytes: Uint8Array, contentType: string | null): string {
   }
 }
 
-async function readLimited(res: Response): Promise<Uint8Array> {
+export async function readLimited(res: Response): Promise<Uint8Array> {
   const chunks: Uint8Array[] = [];
   let size = 0;
   for await (const chunk of res.body ?? []) {
@@ -25,30 +30,56 @@ async function readLimited(res: Response): Promise<Uint8Array> {
   return Buffer.concat(chunks);
 }
 
-export type FeedResult = { feed: Feed; total: number; articles: Article[]; sampleDate?: string; error?: string };
+export type FeedResult = { feed: Feed; entry: Entry; total: number; sampleDate?: string; error?: string };
 
-export async function fetchFeed(feed: Feed, now: Date): Promise<FeedResult> {
+/** Holt einen Feed, mit ETag/Last-Modified. Bei Ausfall gelten die gemerkten Artikel bis zum Ende ihrer 24 Stunden. */
+export async function fetchFeed(feed: Feed, now: Date, old?: Entry): Promise<FeedResult> {
+  const kept: Raw[] = (old?.articles ?? []).filter((a) => now.getTime() - Date.parse(a.publishedAt) < DAY);
   try {
     const res = await fetch(feed.url, {
-      headers: { "user-agent": "Mozilla/5.0 (compatible; news-globus RSS reader)", accept: "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5" },
+      headers: {
+        "user-agent": USER_AGENT,
+        accept: "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5",
+        ...(old?.etag && { "if-none-match": old.etag }),
+        ...(old?.modified && { "if-modified-since": old.modified }),
+      },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return { feed, ...parseFeed(decode(await readLimited(res), res.headers.get("content-type")), feed, now) };
+    const etag = res.headers.get("etag") ?? undefined;
+    const modified = res.headers.get("last-modified") ?? undefined;
+    if (res.status === 304) {
+      // Kategorie und Kennzeichnung folgen immer der aktuellen Feed-Liste.
+      const articles = kept.map((a) => ({ ...a, hint: feed.category, state: feed.state }));
+      return { feed, total: articles.length, entry: { etag: etag ?? old?.etag, modified: modified ?? old?.modified, articles } };
+    }
+    if (!res.ok) {
+      await res.body?.cancel();
+      throw new Error(`HTTP ${res.status}`);
+    }
+    const { articles, total, sampleDate } = parseFeed(decode(await readLimited(res), res.headers.get("content-type")), feed, now);
+    return { feed, total, sampleDate, entry: { etag, modified, articles: articles.slice(0, PER_FEED) } };
   } catch (error) {
     const reason = error instanceof Error ? (error.cause instanceof Error ? error.cause.message : error.message) : String(error);
-    return { feed, total: 0, articles: [], error: reason.split("\n")[0]?.slice(0, 160) };
+    return {
+      feed, total: 0, error: reason.split("\n")[0]?.slice(0, 160) || "unbekannter Fehler",
+      entry: { ...old, downSince: old?.downSince ?? now.toISOString(), articles: kept },
+    };
   }
 }
 
-/** Führt `task` für alle Einträge aus, höchstens `limit` gleichzeitig. */
-export async function pool<T, R>(items: T[], limit: number, task: (item: T) => Promise<R>): Promise<R[]> {
+/** Höchstens `limit` Aufgaben zugleich und nie zwei mit demselben Schlüssel (hier: Domain). */
+export async function poolByKey<T, R>(items: T[], limit: number, key: (item: T) => string, task: (item: T) => Promise<R>): Promise<R[]> {
+  const groups = Map.groupBy(items.map((item, index) => ({ item, index })), ({ item }) => key(item));
+  // Lange Gruppen zuerst, damit am Ende nicht alle auf eine Domain warten.
+  const queue = [...groups.values()].sort((a, b) => b.length - a.length);
   const results: R[] = new Array(items.length);
-  let next = 0;
   await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, async () => {
-      for (let i = next++; i < items.length; i = next++) results[i] = await task(items[i] as T);
+    Array.from({ length: limit }, async () => {
+      for (let group = queue.shift(); group; group = queue.shift())
+        for (const { item, index } of group) results[index] = await task(item);
     }),
   );
   return results;
 }
+export const fetchAll = (feeds: Feed[], now: Date, cache?: Cache) =>
+  poolByKey(feeds, 8, (f) => new URL(f.url).hostname.replace(/^www\./, ""), (f) => fetchFeed(f, now, cache?.feeds[f.url]));

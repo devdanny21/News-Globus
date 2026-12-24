@@ -1,10 +1,9 @@
 // Erzeugt die Geodaten aus Natural Earth 1:50m (public domain).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { geoArea, geoBounds, geoContains, type GeoPermissibleObjects } from "d3-geo";
+import { geoArea, geoBounds, type GeoPermissibleObjects } from "d3-geo";
 import type { Feature, MultiPolygon, Polygon, Position } from "geojson";
 
 const SOURCE = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_50m_admin_0_countries.geojson";
-const STEP = 0.95; // Grad zwischen zwei Punkten
 const EU = new Set("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" "));
 
 // Natural Earth führt hier Langformen, die in Schlagzeilen kaum vorkommen.
@@ -17,9 +16,10 @@ type Shape = Feature<Polygon | MultiPolygon, Props>;
 
 function region(iso: string, p: Props): string {
   if (EU.has(iso)) return "eu";
-  if (p.SUBREGION === "Western Asia" || iso === "IR" || iso === "EG") return "mideast";
-  if (p.CONTINENT === "Europe") return "europe";
-  if (String(p.CONTINENT).includes("America")) return "americas";
+  if (p.CONTINENT === "Europe" || iso === "TR") return "europe";
+  if (p.SUBREGION === "Western Asia" || iso === "IR") return "mideast";
+  if (p.CONTINENT === "North America") return "northamerica";
+  if (p.CONTINENT === "South America") return "southamerica";
   if (p.CONTINENT === "Africa") return "africa";
   if (p.CONTINENT === "Oceania") return "oceania";
   return "asia";
@@ -52,25 +52,8 @@ const countries = shapes.flatMap((f) => {
   return [{ iso, p: f.properties, geometry, bbox: [w, s, e, n] as const, span }];
 });
 
-const inBox = ([w, s, e, n]: readonly [number, number, number, number], lng: number, lat: number) =>
-  lat >= s && lat <= n && (w <= e ? lng >= w && lng <= e : lng >= w || lng <= e);
-
-const dots: Record<string, number[]> = {};
-let total = 0;
-for (let lat = -58; lat <= 84; lat += STEP) {
-  const columns = Math.max(1, Math.round((360 * Math.cos((lat * Math.PI) / 180)) / STEP));
-  for (let i = 0; i < columns; i++) {
-    const lng = -180 + (360 * (i + 0.5)) / columns;
-    const hit = countries.find((c) => inBox(c.bbox, lng, lat) && geoContains(c.geometry, [lng, lat]));
-    if (hit) (dots[hit.iso] ??= []).push(Math.round(lat * 100), Math.round(lng * 100));
-  }
-}
-for (const c of countries) dots[c.iso] ??= [Math.round(Number(c.p.LABEL_Y) * 100), Math.round(Number(c.p.LABEL_X) * 100)];
-for (const list of Object.values(dots)) total += list.length / 2;
-
 mkdirSync("public/geo", { recursive: true });
 writeFileSync("public/geo/shapes.json", JSON.stringify(countries.map(({ iso, bbox, geometry }) => ({ iso, bbox, geometry }))));
-writeFileSync("public/geo/dots.json", JSON.stringify(dots));
 writeFileSync(
   "data/countries.json",
   JSON.stringify(
@@ -82,4 +65,4 @@ writeFileSync(
       .sort((a, b) => (a.iso < b.iso ? -1 : 1)),
   ).replaceAll("},{", "},\n{"),
 );
-console.log(`${countries.length} Länder, ${total} Punkte`);
+console.log(`${countries.length} Länder`);

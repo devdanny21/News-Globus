@@ -1,18 +1,17 @@
 # News-Globus
 
-Ein 3D-Globus mit Schlagzeilen der letzten 24 Stunden. Land drehen, anklicken oder suchen, auf Deutsch oder Englisch lesen. Dazu kommt jeden Tag ab 10 Uhr ein Tagesüberblick, auch in Discord.
+Ein drehbarer schwarzer 3D-Globus. Das Land in der Bildmitte ist im Fokus, ein Panel zeigt dessen Top-News der letzten 24 Stunden zu Politik, Alerts, Tech und Finanzen, auf Deutsch oder Englisch. Jeden Tag ab 10 Uhr kommt ein Tagesüberblick dazu, auch in Discord.
 
-- **Weiße Punkte** füllen die Länder. Hell heißt: Es gibt aktuelle Nachrichten.
-- **Orange Bögen** zeigen, welche anderen Länder in den Schlagzeilen des aktiven Landes vorkommen.
+78 Länder haben Quellen, siehe [COVERAGE.md](COVERAGE.md). Die orangefarbenen Bögen zwischen den Städten sind Dekoration, keine echten Datenströme.
 
 ## So hängt es zusammen
 
 ```
-Feeds ──> Worker (Mac alle 30 min, sonst GitHub Actions) ──> Branch „data“ ──> Seite auf GitHub Pages
+Feeds ──> Worker (Mac alle 15 min, sonst GitHub Actions) ──> Branch „data“ ──> Seite auf GitHub Pages
                  └── Ollama/Gemma: Übersetzung, Tagesüberblick ──> Discord
 ```
 
-Der Branch `data` enthält nur `news.json` und `brief.json` in einem einzigen Commit, der bei jedem Lauf ersetzt wird. Den Code betrifft er nicht.
+Der Branch `data` enthält nur `news.json`, `brief.json` und `cache.json` (Gedächtnis des Workers) in einem einzigen Commit, der bei jedem Lauf ersetzt wird. Den Code betrifft er nicht.
 
 ## Einrichten
 
@@ -36,21 +35,35 @@ npm run worker    # echte Nachrichten nach public/data
 npm run dev       # http://localhost:3000
 npm test && npm run lint && npm run typecheck && npm run build
 npm run check:feeds    # alle Feeds testen, schreibt COVERAGE.md
-npm run geo            # Geodaten neu erzeugen
+npm run status         # welche Feeds sind seit wann ausgefallen?
+npm run geo            # Ländergrenzen neu erzeugen
 ```
+
+## Eigener Server statt Pages
+
+```bash
+cp .env.example .env    # OLLAMA_URL leer lassen oder auf http://host.docker.internal:11434 setzen
+docker compose up -d    # http://localhost:8080
+```
+
+Der Worker läuft dann alle 15 Minuten im Container. Nicht zusammen mit dem Mac-Worker betreiben, sonst kommt der Tagesüberblick doppelt.
 
 ## Entscheidungen
 
 | Thema | Entscheidung | Grund |
 | --- | --- | --- |
 | Neuaufbau | Dieser Code ist neu geschrieben. Der frühere Stand vom Mac war nie auf GitHub. | Das Repo enthielt nur die Lizenz. |
-| „Nimm meinen PC“ | Der Worker läuft auf dem Mac, GitHub Actions springt ein, wenn die Daten älter als 80 Minuten sind. | Übersetzen kostet so nichts und braucht keinen API-Schlüssel. |
+| „Nimm meinen PC“ | Der Worker läuft auf dem Mac, GitHub Actions springt ein, wenn die Daten älter als 45 Minuten sind. | Übersetzen kostet so nichts und braucht keinen API-Schlüssel. |
 | Ohne Mac | Neue Titel bleiben im Original, vorhandene Übersetzungen bleiben erhalten. Der Überblick zeigt dann Schlagzeilen statt Sätze. | Für das Modell sind die kostenlosen Actions-Rechner zu langsam. |
-| Übersetzung | Jeder Titel nach EN und DE, außer in die eigene Sprache. Immer zehn Titel pro Anfrage, höchstens 15 Minuten pro Lauf. | Einzeln abgefragt dauerte es zuletzt etwa 3 Sekunden pro Titel. |
+| Übersetzung | Jeder Titel nach EN und DE, außer in die eigene Sprache. Immer zehn Titel pro Anfrage, höchstens 11 Minuten pro Lauf. | Einzeln abgefragt dauerte es zuletzt etwa 3 Sekunden pro Titel. |
 | 10 Uhr | Berliner Zeit, Sommer wie Winter. Der erste Lauf ab 10 Uhr erstellt den Überblick, einmal pro Tag. | GitHub startet geplante Läufe oft verspätet. |
-| Auswahl im Überblick | Mehrere Quellen zum selben Thema und Bezug zu anderen Ländern zählen mehr, Sport und Kultur weniger. Das Modell formuliert nur. | Links und Quellen kommen immer aus dem Feed, nie vom Modell. |
+| Auswahl im Überblick | Themen, über die mehrere Quellen und Länder berichten, stehen oben, Politik und Alerts vor Finanzen und Tech. Das Modell wählt daraus drei je Region und formuliert sie. | Links und Quellen kommen immer aus dem Feed, nie vom Modell. |
+| Weiße Punkte | Entfernt. Großstädte sind winzige orangefarbene Lichter. | Die Punkte waren zu groß und haben gestört. |
 | Speicher | JSON statt SQLite und Server | Die Seite ist statisch, 24 Stunden Schlagzeilen passen in eine Datei. |
-| Docker | Entfällt | Mit Pages, Mac und Actions gibt es keinen Homeserver mehr. |
+| API und Rate Limit | Entfallen | GitHub Pages kann nur Dateien ausliefern. Der Browser ruft weiterhin nie eine Nachrichtenquelle auf. |
+| GDELT | Nicht eingebaut | War optional. USGS und GDACS decken amtliche Warnungen ab. |
+| Unklare Artikel | Fallen weg. In Sprachen ohne Stichwortregeln entscheidet die Übersetzung. | Lieber weglassen als falsch einsortieren. |
+| Feeds mit HTTP 403 | Bleiben in der Liste, ohne Tarnung als Browser | Sie sperren Rechenzentren, der Mac kann durchkommen. |
 | Versionen | TypeScript 6 und ESLint 9 | `eslint-config-next` unterstützt TypeScript 7 noch nicht, ESLint 10 ist hier ungetestet. |
 | Schrift | Schibsted Grotesk, selbst gehostet | Keine Anfrage an Google, besser für den Datenschutz. |
 

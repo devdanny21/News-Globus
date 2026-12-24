@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Article } from "../lib/types.ts";
+import type { Raw } from "../lib/types.ts";
 
 export type Llm = { url: string; model: string };
 
@@ -40,7 +40,7 @@ const usable = (s: string) => s.trim().length > 0 && s.length <= 400;
  * Übersetzt in Zehnergruppen, damit die Anweisung nicht für jeden Titel neu verarbeitet wird.
  * Ändert die Artikel direkt und hört am Zeitlimit auf; der Rest folgt im nächsten Lauf.
  */
-export async function translate(articles: Article[], llm: Llm, deadline: number): Promise<number> {
+export async function translate(articles: Raw[], llm: Llm, deadline: number): Promise<number> {
   const open = articles.filter((a) => (a.lang !== "en" && !a.en) || (a.lang !== "de" && !a.de));
   let done = 0;
   let failures = 0;

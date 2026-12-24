@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { REGIONS, localTitle, type Article, type Brief, type Country, type News, type Region } from "../lib/types.ts";
 import { askJson, type Llm } from "./ollama.ts";
+import { similar, tokens } from "./select.ts";
 
 const ZONE = "Europe/Berlin";
 const HOUR = 10;
@@ -21,25 +22,18 @@ export function briefDue(previous: Brief | null, now: Date): boolean {
   return hour >= HOUR && previous?.date !== date;
 }
 
-const tokens = (s: string) => new Set(s.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? []);
-function similar(a: Set<string>, b: Set<string>): boolean {
-  const shared = a.intersection(b).size;
-  return shared >= 2 && shared / Math.min(a.size, b.size) >= 0.4;
-}
-
 export type Candidate = { iso: string; article: Article; score: number };
-const WEIGHT: Record<Article["category"], number> = { politics: 2, economy: 1.5, general: 1, tech: 0.5, culture: -1, sport: -2 };
+const WEIGHT: Record<Article["category"], number> = { alerts: 2, politics: 2, finance: 1, tech: 0 };
 
-/** Wichtig ist, worüber mehrere Quellen berichten und was andere Länder betrifft. */
+/** Wichtig ist, worüber mehrere Quellen und mehrere Länder berichten. */
 export function rank(news: News, countries: Country[], limit: number): Map<Region, Candidate[]> {
   const regionOf = new Map(countries.map((c) => [c.iso, c.region]));
-  const all = Object.entries(news.countries).flatMap(([iso, articles]) =>
+  const all = Object.entries(news.countries).flatMap(([iso, { articles }]) =>
     articles.map((article) => ({ iso, article, words: tokens(localTitle(article, "en").text) })),
   );
   const scored = all.map((item) => {
-    const sources = new Set(all.filter((o) => similar(item.words, o.words)).map((o) => o.article.source));
-    sources.delete(item.article.source);
-    const score = sources.size * 2 + Math.min(item.article.mentions.length, 2) + WEIGHT[item.article.category];
+    const abroad = new Set(all.filter((o) => o.iso !== item.iso && similar(item.words, o.words)).map((o) => o.iso));
+    const score = item.article.sources - 1 + abroad.size * 2 + WEIGHT[item.article.category];
     return { ...item, score };
   });
   scored.sort((a, b) => b.score - a.score || b.article.publishedAt.localeCompare(a.article.publishedAt));

@@ -4,9 +4,9 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "News-Globus",
-  description: "Schlagzeilen der letzten 24 Stunden aus aller Welt, auf Deutsch und Englisch.",
+  description: "Top-News der letzten 24 Stunden aus 78 Ländern auf einem drehbaren Globus.",
 };
-export const viewport: Viewport = { themeColor: "#0b1730" };
+export const viewport: Viewport = { themeColor: "#000000" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

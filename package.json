@@ -15,6 +15,7 @@
     "test": "node --test tests/*.test.ts",
     "worker": "node --env-file-if-exists=.env worker/main.ts",
     "check:feeds": "node worker/check-feeds.ts",
+    "status": "node worker/status.ts",
     "geo": "node scripts/build-geo.ts"
   },
   "dependencies": {

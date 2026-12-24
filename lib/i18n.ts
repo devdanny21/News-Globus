@@ -1,28 +1,30 @@
 import type { Category, Lang, Region } from "./types.ts";
 
 export const regionNames: Record<Lang, Record<Region, string>> = {
-  de: { eu: "Europäische Union", europe: "Übriges Europa", americas: "Amerika", mideast: "Naher Osten", asia: "Asien", africa: "Afrika", oceania: "Ozeanien" },
-  en: { eu: "European Union", europe: "Rest of Europe", americas: "Americas", mideast: "Middle East", asia: "Asia", africa: "Africa", oceania: "Oceania" },
+  de: { eu: "Europäische Union", europe: "Übriges Europa", northamerica: "Nordamerika", southamerica: "Südamerika", mideast: "Naher Osten", asia: "Asien", africa: "Afrika", oceania: "Ozeanien" },
+  en: { eu: "European Union", europe: "Rest of Europe", northamerica: "North America", southamerica: "South America", mideast: "Middle East", asia: "Asia", africa: "Africa", oceania: "Oceania" },
 };
 export const categoryNames: Record<Lang, Record<Category, string>> = {
-  de: { politics: "Politik", economy: "Wirtschaft", tech: "Technik", sport: "Sport", culture: "Kultur", general: "Weiteres" },
-  en: { politics: "Politics", economy: "Economy", tech: "Tech", sport: "Sport", culture: "Culture", general: "Other" },
+  de: { politics: "Politik", alerts: "Alerts", tech: "Tech", finance: "Finanzen" },
+  en: { politics: "Politics", alerts: "Alerts", tech: "Tech", finance: "Finance" },
 };
 export const ui = {
   de: {
-    search: "Land suchen", noMatch: "Kein Land gefunden", brief: "Tagesüberblick", close: "Schließen", all: "Alle",
-    state: "Staatsmedium", empty: "Keine Meldungen aus den letzten 24 Stunden, oder es fehlt noch eine Quelle für dieses Land.",
-    loadError: "Die Nachrichten konnten nicht geladen werden.", retry: "Neu laden", notYet: "Es wurden noch keine Nachrichten veröffentlicht.",
-    briefEmpty: "Der erste Überblick erscheint um 10 Uhr, sobald Nachrichten vorliegen.",
+    search: "Land suchen", noMatch: "Kein Land gefunden", brief: "Tagesüberblick", back: "Zurück zum Land", state: "Staatsmedium",
+    updated: "Aktualisiert", release: "Lösen: Globus wieder drehen", releaseShort: "Lösen", regions: "Region wählen", expand: "Meldungen anzeigen", collapse: "Meldungen einklappen",
+    empty: "Keine Meldungen zu diesem Thema in den letzten 24 Stunden.", notCovered: "Noch nicht abgedeckt", notCoveredText: "Für dieses Land gibt es hier noch keine Quellen.",
+    down: "Quelle nicht erreichbar. Neue Meldungen kommen, sobald sie wieder antwortet.", loadError: "Die Nachrichten konnten nicht geladen werden.", retry: "Neu laden",
+    notYet: "Es wurden noch keine Nachrichten veröffentlicht.", briefEmpty: "Der nächste Überblick erscheint um 10 Uhr.",
     briefModel: "Von einem Sprachmodell aus Schlagzeilen zusammengefasst. Prüf Wichtiges in der Quelle.", briefPlain: "Meistberichtete Schlagzeilen, nicht zusammengefasst.",
-    updated: "Stand", hint: "Ziehen zum Drehen, Land auswählen zum Lesen", show: "Schlagzeilen lesen", arcs: "Schlagzeilen erwähnen", noGl: "Dein Browser zeigt den 3D-Globus nicht an. Über die Suche kommst du trotzdem zu jedem Land.",
+    noGl: "Dein Browser zeigt den 3D-Globus nicht an. Wähl ein Land aus der Liste.",
   },
   en: {
-    search: "Find a country", noMatch: "No country found", brief: "Daily brief", close: "Close", all: "All",
-    state: "State media", empty: "No stories from the last 24 hours, or there is no source for this country yet.",
-    loadError: "The news could not be loaded.", retry: "Reload", notYet: "No news has been published yet.",
-    briefEmpty: "The first brief appears at 10:00 Berlin time, once there is news.",
+    search: "Find a country", noMatch: "No country found", brief: "Daily brief", back: "Back to country", state: "State media",
+    updated: "Updated", release: "Release: let the globe turn again", releaseShort: "Release", regions: "Choose a region", expand: "Show stories", collapse: "Hide stories",
+    empty: "No stories on this topic in the last 24 hours.", notCovered: "Not covered yet", notCoveredText: "There are no sources for this country here yet.",
+    down: "Source unreachable. New stories appear once it answers again.", loadError: "The news could not be loaded.", retry: "Reload",
+    notYet: "No news has been published yet.", briefEmpty: "The next brief appears at 10:00 Berlin time.",
     briefModel: "Summarised from headlines by a language model. Check anything important at the source.", briefPlain: "Most reported headlines, not summarised.",
-    updated: "Updated", hint: "Drag to turn, pick a country to read", show: "Read headlines", arcs: "Headlines mention", noGl: "Your browser cannot show the 3D globe. You can still reach every country through search.",
+    noGl: "Your browser cannot show the 3D globe. Pick a country from the list.",
   },
 } satisfies Record<Lang, Record<string, string>>;

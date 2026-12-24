@@ -1,30 +1,48 @@
 // Prüft jeden Feed mit einem echten Abruf und schreibt COVERAGE.md.
 import { readFileSync, writeFileSync } from "node:fs";
 import { z } from "zod";
-import { Feed, type Country } from "../lib/types.ts";
-import { fetchFeed, pool } from "./fetch.ts";
+import { COVERED, LARGE } from "../lib/covered.ts";
+import { categoryNames } from "../lib/i18n.ts";
+import { CATEGORIES, Feed, type Country } from "../lib/types.ts";
+import { fetchAll } from "./fetch.ts";
+import { verdict } from "./select.ts";
 
-const LARGE = new Set("DE FR IT ES PL NL GB US BR IN CN JP".split(" "));
 const countries: Country[] = JSON.parse(readFileSync("data/countries.json", "utf8"));
 const feeds = z.array(Feed).parse(JSON.parse(readFileSync("data/feeds.json", "utf8")));
 const now = new Date();
-const results = await pool(feeds, 12, (feed) => fetchFeed(feed, now));
+const results = await fetchAll(feeds, now);
 
-for (const r of results)
-  console.log(`FEED\t${r.error ? "FAIL" : r.articles.length ? "OK" : "STALE"}\t${r.feed.country}\t${r.feed.source}\t${r.total}\t${r.articles.length}\t${r.feed.url}\t${r.error ?? (r.articles.length ? "" : `erstes Datum: „${r.sampleDate ?? "kein Eintrag"}“`)}`);
+for (const { feed, entry, total, error, sampleDate } of results) {
+  const count = entry.articles.length;
+  const note = error ?? (count ? "" : `erstes Datum: „${sampleDate ?? "kein Eintrag"}“`);
+  console.log(["FEED", error ? "FAIL" : count ? "OK" : "STALE", feed.country, feed.source, total, count, feed.url, note].join("\t"));
+}
 
-const rows = [...new Set(feeds.map((f) => f.country))].sort().map((iso) => {
+let reached = 0;
+const rows = [...COVERED].sort().map((iso) => {
   const own = results.filter((r) => r.feed.country === iso);
-  const good = own.filter((r) => r.articles.length > 0);
-  const minimum = LARGE.has(iso) ? 4 : 2;
-  const names = own.map((r) => `${r.feed.source}${r.feed.state ? " (Staatsmedium)" : ""}${r.articles.length ? "" : " ✗"}`).join(", ");
-  return `| ${iso} | ${countries.find((c) => c.iso === iso)?.de} | ${good.length} | ${good.length >= minimum ? "ja" : `nein (Ziel ${minimum})`} | ${names} |`;
+  const good = own.filter((r) => r.entry.articles.length > 0).length;
+  const goal = LARGE.has(iso) ? 4 : 2;
+  if (good >= goal) reached++;
+  const verdicts = own.flatMap((r) => r.entry.articles).map(verdict);
+  const counts = CATEGORIES.map((c) => verdicts.filter((v) => v === c).length);
+  const gaps = own.filter((r) => r.entry.articles.length === 0).map((r) => `${r.feed.source} (${r.error ?? "nichts aus 24 h"})`);
+  const note = [good < goal && `**Ziel ${goal} verfehlt**`, ...gaps].filter(Boolean).join(", ");
+  return `| ${iso} | ${countries.find((c) => c.iso === iso)?.de} | ${good}/${own.length} | ${counts.join(" | ")} | ${note.replaceAll("|", "/") || "keine"} |`;
 });
-const working = results.filter((r) => r.articles.length > 0).length;
+const working = results.filter((r) => r.entry.articles.length > 0).length;
 writeFileSync(
   "COVERAGE.md",
-  `# Abdeckung\n\nErzeugt von \`npm run check:feeds\` am ${now.toISOString().slice(0, 16)} UTC. ` +
-    `${working} von ${feeds.length} Feeds lieferten Artikel der letzten 24 Stunden. ✗ heißt: beim Test kein aktueller Artikel.\n\n` +
-    `| Code | Land | Aktive Feeds | Ziel erreicht | Quellen |\n| --- | --- | --- | --- | --- |\n${rows.join("\n")}\n`,
+  `# Abdeckung
+
+Erzeugt von \`npm run check:feeds\` am ${now.toISOString().slice(0, 16).replace("T", " ")} UTC.
+${working} von ${feeds.length} Feeds lieferten Artikel der letzten 24 Stunden. ${reached} von ${COVERED.size} Ländern erreichen das Ziel (2 Feeds, 4 für große Länder).
+
+Die Themenspalten zählen Meldungen vor der Übersetzung. In Sprachen außer DE, EN, FR, ES, PT und IT zählt dort nur die Feed-Kategorie, nach der Übersetzung kommen weitere dazu. „HTTP 403“ heißt meist, dass die Seite Rechenzentren sperrt; vom Mac aus kann der Feed gehen.
+
+| Code | Land | Aktive Feeds | ${CATEGORIES.map((c) => categoryNames.de[c]).join(" | ")} | Bekannte Lücken |
+| --- | --- | --- | ${CATEGORIES.map(() => "---").join(" | ")} | --- |
+${rows.join("\n")}
+`,
 );
-console.log(`${working}/${feeds.length} Feeds aktiv`);
+console.log(`${working}/${feeds.length} Feeds aktiv, ${reached}/${COVERED.size} Länder am Ziel`);

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Richtet den Worker auf dem Mac ein: alle 30 Minuten, also auch genau um 10:00 Uhr.
+# Richtet den Worker auf dem Mac ein: alle 15 Minuten, also auch genau um 10:00 Uhr.
 # Abschalten: launchctl bootout gui/$(id -u)/news-globus.worker
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,7 +21,9 @@ cat > "$plist" <<PLIST
   <key>EnvironmentVariables</key><dict><key>PATH</key><string>$(xml "$(dirname "$(command -v node)"):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin")</string></dict>
   <key>StartCalendarInterval</key><array>
     <dict><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Minute</key><integer>15</integer></dict>
     <dict><key>Minute</key><integer>30</integer></dict>
+    <dict><key>Minute</key><integer>45</integer></dict>
   </array>
   <key>RunAtLoad</key><true/>
   <key>StandardOutPath</key><string>$(xml "$HOME/Library/Logs/news-globus.log")</string>

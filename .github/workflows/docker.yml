@@ -1,0 +1,24 @@
+name: Docker testen
+on:
+  push:
+    branches: [main]
+    paths: [Dockerfile, compose.yaml, .dockerignore, package-lock.json, .github/workflows/docker.yml]
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose up -d --build
+      - name: Auf Seite und erste Nachrichten warten
+        run: |
+          for i in $(seq 40); do
+            curl -fsS localhost:8080/data/news.json -o news.json && break
+            sleep 5
+          done
+          curl -fsS localhost:8080/ | grep -q News-Globus
+          jq -e '.countries | length == 78' news.json
+      - if: always()
+        run: docker compose logs worker | tail -30

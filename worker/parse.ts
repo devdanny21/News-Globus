@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { XMLParser } from "fast-xml-parser";
-import type { Article, Feed } from "../lib/types.ts";
-import { classify } from "./classify.ts";
+import type { Feed, Raw } from "../lib/types.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 const parser = new XMLParser({
@@ -59,7 +58,7 @@ function linkOf(entry: Node): string {
 }
 
 /** RSS 2.0, RSS 1.0 (RDF) und Atom. Wirft, wenn das Dokument kein Feed ist. */
-export function parseFeed(xml: string, feed: Feed, now: Date): { total: number; articles: Article[]; sampleDate?: string } {
+export function parseFeed(xml: string, feed: Feed, now: Date): { total: number; articles: Raw[]; sampleDate?: string } {
   const doc: unknown = parser.parse(xml);
   const root = isNode(doc) ? doc : {};
   const rss = isNode(root.rss) ? root.rss.channel : undefined;
@@ -69,14 +68,13 @@ export function parseFeed(xml: string, feed: Feed, now: Date): { total: number; 
 
   const entries = list(holder).filter(isNode);
   const dateOf = (entry: Node) => text(entry.pubDate ?? entry.published ?? entry["dc:date"] ?? entry.updated);
-  const articles = entries.flatMap((entry): Article[] => {
+  const articles = entries.flatMap((entry): Raw[] => {
     const title = cleanTitle(text(entry.title));
     const url = cleanUrl(linkOf(entry), feed.url);
     const time = Date.parse(dateOf(entry));
     if (!title || !url || Number.isNaN(time)) return [];
     const age = now.getTime() - time;
     if (age > DAY || age < -10 * 60 * 1000) return [];
-    const tags = list(entry.category).map(text).join(" ");
     return [
       {
         id: createHash("sha256").update(url).digest("hex").slice(0, 16),
@@ -86,8 +84,7 @@ export function parseFeed(xml: string, feed: Feed, now: Date): { total: number; 
         source: feed.source,
         ...(feed.state && { state: true }),
         publishedAt: new Date(Math.min(time, now.getTime())).toISOString(),
-        category: feed.category ?? classify(`${title} ${tags}`),
-        mentions: [],
+        ...(feed.category && { hint: feed.category }),
       },
     ];
   });
@@ -97,7 +94,7 @@ export function parseFeed(xml: string, feed: Feed, now: Date): { total: number; 
 export const titleKey = (title: string) => title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 /** Neueste zuerst, gleiche URL oder gleicher Titel nur einmal. */
-export function dedupe(articles: Article[]): Article[] {
+export function dedupe<T extends Raw>(articles: T[]): T[] {
   const seen = new Set<string>();
   return articles
     .toSorted((a, b) => b.publishedAt.localeCompare(a.publishedAt))
@@ -109,17 +106,3 @@ export function dedupe(articles: Article[]): Article[] {
     });
 }
 
-/** Wechselt zwischen den Quellen ab, damit ein lauter Feed das Land nicht füllt. */
-export function pick(articles: Article[], limit: number): Article[] {
-  const rank = new Map<string, number>();
-  return dedupe(articles)
-    .map((a) => {
-      const n = rank.get(a.source) ?? 0;
-      rank.set(a.source, n + 1);
-      return { a, n };
-    })
-    .toSorted((x, y) => x.n - y.n)
-    .slice(0, limit)
-    .map(({ a }) => a)
-    .toSorted((a, b) => b.publishedAt.localeCompare(a.publishedAt));
-}

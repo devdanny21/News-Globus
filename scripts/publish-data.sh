@@ -14,7 +14,7 @@ ref=$(git ls-remote --exit-code origin refs/heads/data) || status=$?
 if [ "$status" -eq 0 ]; then
   old=${ref%%[[:space:]]*}
   git fetch --quiet --depth 1 origin "$old"
-  for file in news.json brief.json; do
+  for file in news.json brief.json cache.json; do
     if git cat-file -e "$old:$file" 2>/dev/null; then git show "$old:$file" > "$DATA_DIR/$file"; fi
   done
 elif [ "$status" -ne 2 ]; then

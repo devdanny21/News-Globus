@@ -1,4 +1,4 @@
-import { geoContains } from "d3-geo";
+import { geoContains, geoDistance } from "d3-geo";
 import type { MultiPolygon } from "geojson";
 import type { Country } from "./types.ts";
 
@@ -10,6 +10,17 @@ export function countryAt(shapes: Shape[], lat: number, lng: number): string | n
     lat >= s && lat <= n && (w <= e ? lng >= w && lng <= e : lng >= w || lng <= e) && geoContains(geometry, [lng, lat]),
   );
   return hit?.iso ?? null;
+}
+
+/** Wie `countryAt`, aber Kleinstaaten haben eine größere unsichtbare Trefferfläche (`reach` in Grad). */
+export function countryNear(shapes: Shape[], countries: Iterable<Country>, lat: number, lng: number, reach: number): string | null {
+  let best: { iso: string; d: number } | null = null;
+  for (const c of countries) {
+    if (c.span > 2.5) continue;
+    const d = (geoDistance([lng, lat], [c.lng, c.lat]) * 180) / Math.PI;
+    if (d < reach && (!best || d < best.d)) best = { iso: c.iso, d };
+  }
+  return best?.iso ?? countryAt(shapes, lat, lng);
 }
 
 /** Kamerahöhe, bei der das Land gut ins Bild passt: Malta nah, Russland fern. */

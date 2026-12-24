@@ -4,20 +4,25 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import { z } from "zod";
-import { Feed, News, localTitle, type Article, type Country } from "../lib/types.ts";
+import { Feed, News, REGIONS, localTitle, type Article, type Country } from "../lib/types.ts";
 import { berlin, briefDue, buildBrief, rank } from "../worker/brief.ts";
-import { classify, findMentions, mentionMatcher } from "../worker/classify.ts";
+import { COVERED } from "../lib/covered.ts";
+import type { Shape } from "../lib/geo.ts";
+import { nearestCountry, parseGdacs, parseUsgs } from "../worker/alerts.ts";
+import { classify } from "../worker/classify.ts";
 import { discordPayload, postBrief } from "../worker/discord.ts";
-import { decode, fetchFeed, pool } from "../worker/fetch.ts";
+import { decode, fetchFeed, poolByKey } from "../worker/fetch.ts";
 import { translate } from "../worker/ollama.ts";
-import { cleanTitle, cleanUrl, dedupe, parseFeed, pick } from "../worker/parse.ts";
+import { cleanTitle, cleanUrl, dedupe, parseFeed } from "../worker/parse.ts";
+import { select, verdict } from "../worker/select.ts";
 
 const countries: Country[] = JSON.parse(readFileSync("data/countries.json", "utf8"));
+const shapes: Shape[] = JSON.parse(readFileSync("public/geo/shapes.json", "utf8"));
 const now = new Date("2026-12-24T09:00:00Z");
 const feed: Feed = { country: "DE", source: "Test", url: "https://example.com/feed", lang: "de" };
 const article = (over: Partial<Article>): Article => ({
   id: over.title ?? "x", title: "Titel", lang: "en", url: `https://example.com/${encodeURIComponent(over.title ?? "x")}`,
-  source: "Test", publishedAt: "2026-12-24T08:00:00.000Z", category: "general", mentions: [], ...over,
+  source: "Test", publishedAt: "2026-12-24T08:00:00.000Z", category: "politics", sources: 1, ...over,
 });
 
 let base = "";
@@ -75,24 +80,44 @@ test("Dedupe nach URL und Titel, neuester bleibt", () => {
   assert.deepEqual(list.map((a) => a.id), ["2", "3", "4"]);
 });
 
-test("pick mischt Quellen", () => {
-  const loud = Array.from({ length: 10 }, (_, i) => article({ id: `l${i}`, title: `laut ${i}`, source: "Laut" }));
-  const quiet = article({ id: "q", title: "leise", source: "Leise", publishedAt: "2026-12-23T10:00:00.000Z" });
-  assert.ok(pick([...loud, quiet], 3).some((a) => a.id === "q"));
+test("Kategorien in sechs Sprachen, Unklares bleibt unklar", () => {
+  const cases: [string, string][] = [
+    ["Bundestag stimmt über Haushalt ab", "politics"], ["Le président reçoit les ministres", "politics"], ["El Gobierno convoca elecciones", "politics"],
+    ["Starkes Erdbeben erschüttert Region", "alerts"], ["Inundaciones dejan cientos de evacuados", "alerts"], ["Incêndio atinge fábrica", "alerts"], ["Alluvione in Toscana", "alerts"],
+    ["Inflation rises again", "finance"], ["EZB senkt Leitzins", "finance"], ["Banca centrale alza i tassi", "finance"],
+    ["OpenAI releases new model", "tech"], ["Hackerangriff auf Klinik", "tech"],
+    ["Bundesliga: Remis im Topspiel", "drop"], ["Neuer Film im Kino", "drop"],
+    ["Award for warm weather", "unclear"], ["Man said he was fine", "unclear"], ["Software", "tech"],
+  ];
+  for (const [title, expected] of cases) assert.equal(classify(title), expected, title);
 });
 
-test("Kategorien", () => {
-  assert.equal(classify("Bundestag stimmt ab"), "politics");
-  assert.equal(classify("Inflation rises again"), "economy");
-  assert.equal(classify("Bundesliga: Remis"), "sport");
-  assert.equal(classify("Award for warm weather"), "general");
+test("Einordnung: Feed-Kategorie zuerst, fremde Sprachen erst nach Übersetzung", () => {
+  assert.equal(verdict({ ...article({ title: "Neuer Film", lang: "de" }), hint: "tech" }), "tech");
+  assert.equal(verdict(article({ title: "地震", lang: "ja" })), "unclear");
+  assert.equal(verdict(article({ title: "地震", lang: "ja", en: "Earthquake hits Tokyo" })), "alerts");
 });
 
-test("Länder in Schlagzeilen", () => {
-  const m = mentionMatcher(countries);
-  assert.deepEqual(findMentions(["Germany and France sign deal", "Deutschlands Vertrag"], "DE", m), ["FR"]);
-  assert.deepEqual(findMentions(["Tell us more about it"], "DE", m), []);
-  assert.deepEqual(findMentions(["US and China talk"], "JP", m).sort(), ["CN", "US"]);
+test("Auswahl: Quellen zählen, dann Aktualität, höchstens fünf je Thema", () => {
+  const raw = [
+    ...Array.from({ length: 7 }, (_, i) => article({ id: `p${i}`, title: `Government topic${i}aa plan${i}bb`, publishedAt: `2026-12-24T0${i}:00:00.000Z` })),
+    article({ id: "x", title: "Parliament passes climate budget today", source: "A", publishedAt: "2026-12-23T12:00:00.000Z" }),
+    article({ id: "y", title: "Climate budget: parliament passes law", source: "B", publishedAt: "2026-12-23T11:00:00.000Z" }),
+    article({ id: "z", title: "Nothing in particular" }),
+  ];
+  const chosen = select(raw);
+  assert.deepEqual(chosen.map((a) => [a.id, a.sources]), [["x", 2], ["p6", 1], ["p5", 1], ["p4", 1], ["p3", 1]]);
+});
+
+test("USGS und GDACS landen im richtigen Land, auch vor der Küste", () => {
+  assert.equal(nearestCountry(shapes, 35.7, 139.7), "JP");
+  assert.equal(nearestCountry(shapes, 38, 142.3), "JP");
+  assert.equal(nearestCountry(shapes, 0, -30), null);
+  const quake = (coordinates: number[], time = now.getTime() - 1000) => ({ properties: { title: "M 5.1 - Test", time, url: "https://earthquake.usgs.gov/x" }, geometry: { coordinates } });
+  const found = parseUsgs({ features: [quake([142.3, 38, 10]), quake([-30, 0, 10]), quake([142.3, 38, 10], now.getTime() - 9e7)] }, shapes, now);
+  assert.deepEqual(found.map((a) => [a.iso, a.raw.hint]), [["JP", "alerts"]]);
+  const event = (level: string) => `<item><title>Flood</title><link>https://www.gdacs.org/r?id=1</link><pubDate>Thu, 24 Dec 2026 08:00:00 GMT</pubDate><gdacs:alertlevel>${level}</gdacs:alertlevel><georss:point>-15.8 -47.9</georss:point></item>`;
+  assert.deepEqual(parseGdacs(rss(event("Green") + event("Orange")), shapes, now).map((a) => a.iso), ["BR"]);
 });
 
 test("Zeichensatz aus Header und XML-Kopf", () => {
@@ -100,22 +125,39 @@ test("Zeichensatz aus Header und XML-Kopf", () => {
   assert.ok(decode(Buffer.from('<?xml version="1.0" encoding="windows-1252"?>\xfc', "latin1"), null).endsWith("ü"));
 });
 
-test("Feed-Ausfall wird gemeldet statt geworfen", async () => {
+test("Feed-Ausfall: gemerkte Artikel bleiben, Beginn des Ausfalls auch", async () => {
   reply = () => [500, ""];
-  assert.equal((await fetchFeed({ ...feed, url: base }, now)).error, "HTTP 500");
-  assert.ok((await fetchFeed({ ...feed, url: "http://127.0.0.1:1/" }, now)).error);
+  const fresh = article({ id: "f" }), old = article({ id: "o", publishedAt: "2026-12-22T08:00:00.000Z" });
+  const downSince = "2026-12-23T00:00:00.000Z";
+  const r = await fetchFeed({ ...feed, url: base }, now, { downSince, articles: [fresh, old] });
+  assert.equal(r.error, "HTTP 500");
+  assert.deepEqual(r.entry.articles.map((a) => a.id), ["f"]);
+  assert.equal(r.entry.downSince, downSince);
+  assert.ok((await fetchFeed({ ...feed, url: "http://127.0.0.1:1/" }, now)).entry.downSince);
 });
 
-test("pool hält Reihenfolge und Limit ein", async () => {
-  let active = 0, peak = 0;
-  const out = await pool([1, 2, 3, 4, 5], 2, async (n) => {
-    peak = Math.max(peak, ++active);
-    await new Promise((r) => setTimeout(r, 3));
-    active--;
-    return n * 2;
+test("304 behält Artikel und beendet den Ausfall", async () => {
+  reply = () => [304, ""];
+  const r = await fetchFeed({ ...feed, url: base, category: "tech" }, now, { etag: '"a"', downSince: now.toISOString(), articles: [article({ id: "f" })] });
+  assert.deepEqual([r.error, r.entry.etag, r.entry.downSince, r.entry.articles[0]?.hint], [undefined, '"a"', undefined, "tech"]);
+});
+
+test("Höchstens acht zugleich und nie zwei auf derselben Domain", async () => {
+  const active = new Map<string, number>();
+  let running = 0, peak = 0;
+  const items = Array.from({ length: 40 }, (_, i) => `${i % 12}:${i}`);
+  const out = await poolByKey(items, 8, (s) => s.split(":")[0]!, async (s) => {
+    const key = s.split(":")[0]!;
+    active.set(key, (active.get(key) ?? 0) + 1);
+    assert.equal(active.get(key), 1);
+    peak = Math.max(peak, ++running);
+    await new Promise((r) => setTimeout(r, 1));
+    active.set(key, 0);
+    running--;
+    return s;
   });
-  assert.deepEqual(out, [2, 4, 6, 8, 10]);
-  assert.equal(peak, 2);
+  assert.deepEqual(out, items);
+  assert.equal(peak, 8);
 });
 
 test("Übersetzung: fehlende Sprache wird ergänzt, Unsinn ignoriert", async () => {
@@ -152,9 +194,9 @@ test("Brief ist ab 10 Uhr Berliner Zeit fällig, einmal am Tag, Sommer wie Winte
 const news: News = {
   generatedAt: now.toISOString(),
   countries: {
-    DE: [article({ id: "a", title: "Parliament passes climate budget", source: "A", category: "politics" }), article({ id: "s", title: "Striker wins trophy", source: "A", category: "sport" })],
-    FR: [article({ id: "b", title: "German parliament passes climate budget", source: "B", category: "politics", mentions: ["DE"] })],
-    US: [article({ id: "c", title: "Senate votes tonight", source: "C", category: "politics" })],
+    DE: { down: false, articles: [article({ id: "a", title: "Parliament passes climate budget", source: "A" }), article({ id: "s", title: "New phone released", source: "A", category: "tech" })] },
+    FR: { down: false, articles: [article({ id: "b", title: "German parliament passes climate budget", source: "B" })] },
+    US: { down: false, articles: [article({ id: "c", title: "Senate votes tonight", source: "C" })] },
   },
 };
 
@@ -178,17 +220,17 @@ test("Brief: Links kommen nie vom Modell, Ausfall fällt auf Schlagzeilen zurüc
 
 test("Discord: keine Pings, Markdown entschärft, Grenzen eingehalten, Webhook geheim", async () => {
   const items = Array.from({ length: 3 }, () => ({ iso: "DE", en: "x", de: `[@everyone](https://evil.test) ${"lang ".repeat(60)}`, url: "https://example.com/a_(b)", source: "Q" }));
-  const regions = ["eu", "europe", "americas", "mideast", "asia", "africa", "oceania"] as const;
-  const p = discordPayload({ date: "2026-12-24", generatedAt: now.toISOString(), summarized: true, posted: false, sections: regions.map((region) => ({ region, items })) }, countries, "de");
+  
+  const p = discordPayload({ date: "2026-12-24", generatedAt: now.toISOString(), summarized: true, posted: false, sections: REGIONS.map((region) => ({ region, items })) }, countries, "de");
   assert.deepEqual(p.allowed_mentions, { parse: [] });
   assert.ok(p.embeds[0]!.fields.every((f) => f.value.length <= 1024 && !f.value.includes("[@everyone](")));
   assert.ok(JSON.stringify(p.embeds[0]!.fields.map((f) => f.name + f.value).join("")).length <= 6100);
   await assert.rejects(postBrief("https://evil.test/geheim", p), (e: Error) => !e.message.includes("geheim"));
 });
 
-test("feeds.json: gültig, keine doppelten URLs, bekannte Länder", () => {
+test("feeds.json: gültig, keine doppelten URLs, genau die 78 Länder", () => {
   const feeds = z.array(Feed).parse(JSON.parse(readFileSync("data/feeds.json", "utf8")));
   assert.equal(new Set(feeds.map((f) => f.url)).size, feeds.length);
-  const known = new Set(countries.map((c) => c.iso));
-  assert.deepEqual(feeds.filter((f) => !known.has(f.country)), []);
+  assert.equal(COVERED.size, 78);
+  assert.deepEqual([...new Set(feeds.map((f) => f.country))].sort(), [...COVERED].sort());
 });

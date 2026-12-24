@@ -1,5 +1,5 @@
 name: Nachrichten abrufen
-# Ersatz, falls der Mac aus ist: ohne Übersetzung, nur wenn die Daten älter als 80 Minuten sind.
+# Ersatz, falls der Mac aus ist: ohne Übersetzung, nur wenn die Daten älter als 45 Minuten sind.
 on:
   schedule:
     - cron: "17 * * * *"
@@ -17,6 +17,6 @@ jobs:
       - run: npm ci
       - run: scripts/publish-data.sh
         env:
-          SKIP_IF_FRESH_MINUTES: ${{ github.event_name == 'schedule' && '80' || '0' }}
+          SKIP_IF_FRESH_MINUTES: ${{ github.event_name == 'schedule' && '45' || '0' }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           BRIEF_LANG: ${{ vars.BRIEF_LANG }}

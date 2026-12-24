@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-export const CATEGORIES = ["general", "politics", "economy", "tech", "sport", "culture"] as const;
-export const REGIONS = ["eu", "europe", "americas", "mideast", "asia", "africa", "oceania"] as const;
+export const CATEGORIES = ["politics", "alerts", "tech", "finance"] as const;
+export const REGIONS = ["eu", "europe", "northamerica", "southamerica", "mideast", "asia", "africa", "oceania"] as const;
 export type Category = (typeof CATEGORIES)[number];
 export type Region = (typeof REGIONS)[number];
 export type Lang = "en" | "de";
@@ -20,13 +20,15 @@ export const Article = z.object({
   state: z.boolean().optional(),
   publishedAt: z.iso.datetime(),
   category: z.enum(CATEGORIES),
-  mentions: z.array(iso),
+  /** Zahl der Quellen, die über dasselbe berichten. */
+  sources: z.int().positive(),
 });
 export type Article = z.infer<typeof Article>;
 
 export const News = z.object({
   generatedAt: z.iso.datetime(),
-  countries: z.record(iso, z.array(Article)),
+  /** `down`: Zurzeit ist keine Quelle des Landes erreichbar. */
+  countries: z.record(iso, z.object({ down: z.boolean(), articles: z.array(Article) })),
 });
 export type News = z.infer<typeof News>;
 
@@ -54,10 +56,27 @@ export const Feed = z.object({
 });
 export type Feed = z.infer<typeof Feed>;
 
+/** Artikel vor der Einordnung; `hint` ist die Kategorie des Feeds. */
+export const Raw = Article.omit({ category: true, sources: true }).extend({ hint: z.enum(CATEGORIES).optional() });
+export type Raw = z.infer<typeof Raw>;
+
+/** Gedächtnis des Workers zwischen zwei Läufen. Die Seite lädt es nicht. */
+export const Cache = z.object({
+  feeds: z.record(z.string(), z.object({
+    etag: z.string().optional(),
+    modified: z.string().optional(),
+    downSince: z.iso.datetime().optional(),
+    articles: z.array(Raw),
+  })),
+  titles: z.record(z.string(), z.object({ title: z.string(), en: z.string().optional(), de: z.string().optional() })),
+});
+export type Cache = z.infer<typeof Cache>;
+
+export type City = { en: string; de: string; lat: number; lng: number; pop: number };
 export type Country = { iso: string; en: string; de: string; region: Region; lat: number; lng: number; span: number };
 
 /** Titel in der gewünschten Sprache; ohne Übersetzung bleibt das Original stehen. */
-export function localTitle(a: Article, lang: Lang): { text: string; lang: string; translated: boolean } {
+export function localTitle(a: Pick<Article, "title" | "lang" | "en" | "de">, lang: Lang): { text: string; lang: string; translated: boolean } {
   const translated = a.lang === lang ? undefined : a[lang];
   return translated ? { text: translated, lang, translated: true } : { text: a.title, lang: a.lang, translated: false };
 }

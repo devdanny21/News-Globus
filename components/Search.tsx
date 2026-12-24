@@ -68,7 +68,7 @@ export function Search({ countries, lang, onSelect }: { countries: Country[]; la
             {c[lang]}
           </li>
         ))}
-        {results.length === 0 && <li className="px-3.5 py-2.5 text-haze">{ui[lang].noMatch}</li>}
+        {results.length === 0 && <li className="px-3.5 py-2.5 text-ash">{ui[lang].noMatch}</li>}
       </ul>
     </div>
   );
