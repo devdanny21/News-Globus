@@ -93,16 +93,19 @@ export function parseFeed(xml: string, feed: Feed, now: Date): { total: number; 
 
 export const titleKey = (title: string) => title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-/** Neueste zuerst, gleiche URL oder gleicher Titel nur einmal. */
+/** Neueste zuerst, gleiche URL oder gleicher Titel nur einmal. Das Thema eines Ressort-Feeds geht dabei nicht verloren. */
 export function dedupe<T extends Raw>(articles: T[]): T[] {
-  const seen = new Set<string>();
-  return articles
-    .toSorted((a, b) => b.publishedAt.localeCompare(a.publishedAt))
-    .filter((a) => {
-      const key = titleKey(a.title) || a.id;
-      if (seen.has(a.id) || seen.has(key)) return false;
-      seen.add(a.id).add(key);
-      return true;
-    });
+  const seen = new Map<string, T>();
+  for (const a of articles.toSorted((a, b) => b.publishedAt.localeCompare(a.publishedAt))) {
+    const key = titleKey(a.title) || a.id;
+    const first = seen.get(a.id) ?? seen.get(key);
+    if (first) {
+      if (a.hint) first.hint ??= a.hint;
+      continue;
+    }
+    const copy = { ...a };
+    seen.set(a.id, copy).set(key, copy);
+  }
+  return [...new Set(seen.values())];
 }
 

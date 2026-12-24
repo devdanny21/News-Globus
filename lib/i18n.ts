@@ -10,7 +10,7 @@ export const categoryNames: Record<Lang, Record<Category, string>> = {
 };
 export const ui = {
   de: {
-    search: "Land suchen", noMatch: "Kein Land gefunden", brief: "Tagesüberblick", back: "Zurück zum Land", state: "Staatsmedium",
+    search: "Land suchen", noMatch: "Kein Land gefunden", brief: "Tagesüberblick", back: "Zurück", state: "Staatsmedium",
     updated: "Aktualisiert", release: "Lösen: Globus wieder drehen", releaseShort: "Lösen", regions: "Region wählen", expand: "Meldungen anzeigen", collapse: "Meldungen einklappen",
     empty: "Keine Meldungen zu diesem Thema in den letzten 24 Stunden.", notCovered: "Noch nicht abgedeckt", notCoveredText: "Für dieses Land gibt es hier noch keine Quellen.",
     down: "Quelle nicht erreichbar. Neue Meldungen kommen, sobald sie wieder antwortet.", loadError: "Die Nachrichten konnten nicht geladen werden.", retry: "Neu laden",
@@ -19,7 +19,7 @@ export const ui = {
     noGl: "Dein Browser zeigt den 3D-Globus nicht an. Wähl ein Land aus der Liste.",
   },
   en: {
-    search: "Find a country", noMatch: "No country found", brief: "Daily brief", back: "Back to country", state: "State media",
+    search: "Find a country", noMatch: "No country found", brief: "Daily brief", back: "Back", state: "State media",
     updated: "Updated", release: "Release: let the globe turn again", releaseShort: "Release", regions: "Choose a region", expand: "Show stories", collapse: "Hide stories",
     empty: "No stories on this topic in the last 24 hours.", notCovered: "Not covered yet", notCoveredText: "There are no sources for this country here yet.",
     down: "Source unreachable. New stories appear once it answers again.", loadError: "The news could not be loaded.", retry: "Reload",

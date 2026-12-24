@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import { z } from "zod";
-import { Feed, News, REGIONS, localTitle, type Article, type Country } from "../lib/types.ts";
+import { Feed, News, REGIONS, localTitle, type Article, type Country, type Raw } from "../lib/types.ts";
 import { berlin, briefDue, buildBrief, rank } from "../worker/brief.ts";
 import { COVERED } from "../lib/covered.ts";
 import type { Shape } from "../lib/geo.ts";
@@ -78,6 +78,9 @@ test("Dedupe nach URL und Titel, neuester bleibt", () => {
     article({ id: "3", title: "日本" }), article({ id: "4", title: "中国" }),
   ]);
   assert.deepEqual(list.map((a) => a.id), ["2", "3", "4"]);
+  // Derselbe Artikel im allgemeinen und im Ressort-Feed behält das Thema.
+  const both = dedupe<Raw>([article({ id: "1" }), { ...article({ id: "1" }), hint: "finance" }]);
+  assert.deepEqual(both.map((a) => a.hint), ["finance"]);
 });
 
 test("Kategorien in sechs Sprachen, Unklares bleibt unklar", () => {
@@ -87,7 +90,7 @@ test("Kategorien in sechs Sprachen, Unklares bleibt unklar", () => {
     ["Inflation rises again", "finance"], ["EZB senkt Leitzins", "finance"], ["Banca centrale alza i tassi", "finance"],
     ["OpenAI releases new model", "tech"], ["Hackerangriff auf Klinik", "tech"],
     ["Bundesliga: Remis im Topspiel", "drop"], ["Neuer Film im Kino", "drop"],
-    ["Award for warm weather", "unclear"], ["Man said he was fine", "unclear"], ["Software", "tech"],
+    ["Award for warm weather", "unclear"], ["Man said he was fine", "unclear"], ["Software", "tech"], ["Korean firms bet on AI", "tech"], ["Ici, j’ai trouvé un cadre", "unclear"], ["Robbery suspect arrested inside bank", "unclear"], ["Ordenan clausura temporal", "unclear"],
   ];
   for (const [title, expected] of cases) assert.equal(classify(title), expected, title);
 });

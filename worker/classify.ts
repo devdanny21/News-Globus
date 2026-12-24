@@ -23,19 +23,19 @@ const RULES: [Category, RegExp][] = [
   ["alerts", words(`
     earthquake* | *erdbeben* | séisme* | terremoto* | sismo* | tsunami* | flood* | *hochwasser* | überschwemmung* | inondation* | inundacion* | inundaç* | inundación | alluvion*
     wildfire* | bushfire* | waldbrand* | waldbrände* | feux de forêt | incendio* | incêndio* | incendie* | hurricane* | hurrikan* | ouragan* | huracán* | furacão* | uragano | typhoon* | taifun*
-    cyclone* | zyklon* | ciclone | ciclón | tornado* | storm warning | severe weather | *unwetter* | *sturmwarnung* | tempête* | temporal | temporales | maltempo | tempestade* | landslide* | erdrutsch*
+    cyclone* | zyklon* | ciclone | ciclón | tornado* | storm warning | severe weather | *unwetter* | *sturmwarnung* | tempête* | maltempo | tempestade* | landslide* | erdrutsch*
     glissement de terrain | deslizamiento* | deslizamento* | frana | frane | eruption | vulkanausbruch | éruption | erupción | erupção | eruzione | avalanche* | *lawine*
-    terror attack* | terrorist attack* | *terroranschlag* | anschlag | anschläge | attentat* | atentado* | attentato | attentati | mass shooting | shooting | car bomb | suicide bomb* | explosion* | explosión | explosão | esplosione
+    terror attack* | terrorist attack* | *terroranschlag* | anschlag | anschläge | attentat* | atentado* | attentato | attentati | mass shooting | school shooting | car bomb | suicide bomb* | explosion* | explosión | explosão | esplosione
     plane crash* | train crash* | bus crash* | helicopter crash* | ferry sinks | shipwreck | derail* | flugzeugabsturz | *zugunglück* | *busunglück* | schwerer unfall | grubenunglück | accident mortel | crash d'avion | naufrage | déraillement
     accidente aéreo | accidente mortal | naufragio | acidente aéreo | acidente grave | incidente mortale | evacuat* | evakuier* | évacu* | evacuad* | state of emergency | notstand | état d'urgence | estado de emergencia | outbreak | *katastrophenalarm*`)],
   ["finance", words(`
     econom* | *wirtschaft* | économi* | inflation* | inflación | inflação | inflazione | recession | rezession | récession | recesión | stocks | stock market* | stock exchange | wall street | *börse* | dax | bourse | la bolsa | ibovespa | bovespa | piazza affari
     *aktie* | shares | shareholder* | central bank* | *zentralbank* | *notenbank* | banque centrale | banco central | banca centrale | ecb | ezb | bce | federal reserve | interest rate* | leitzins* | *zinsen* | taux d'intérêt | tasas de interés | juros | tassi
-    tariff* | zölle | *strafzölle* | droits de douane | aranceles | tarifas | dazi | gdp | bip | pib | pil | bank | banks | banken | banque* | bancos | banche | budget deficit | *haushaltsdefizit* | investor* | *investition* | investissement*
+    tariff* | zölle | *strafzölle* | droits de douane | aranceles | tarifas | dazi | gdp | bip | pib | pil | banks | banken | banque* | bancos | banche | budget deficit | *haushaltsdefizit* | investor* | *investition* | investissement*
     inversion* | investimento* | investimenti | revenue* | earnings | *umsatz* | *insolvenz* | bankrupt* | faillite | quiebra | falência | exports | *exporte* | exportaciones | exportações | esportazioni | bitcoin | krypto* | crypto* | ipo | börsengang
     oil price* | *ölpreis* | *strompreis* | gas price* | unemployment | *arbeitslos* | chômage | desempleo | desemprego | disoccupazione | financ* | finanz* | dollar | peso | euro zone | eurozone`)],
   ["tech", words(`
-    artificial intelligence | künstliche intelligenz | *ki-modell* | intelligence artificielle | inteligencia artificial | inteligência artificial | intelligenza artificiale | ai | openai | chatgpt | anthropic | nvidia | google | microsoft | iphone | android | tiktok
+    artificial intelligence | künstliche intelligenz | *ki-modell* | intelligence artificielle | inteligencia artificial | inteligência artificial | intelligenza artificiale | openai | chatgpt | anthropic | nvidia | google | microsoft | iphone | android | tiktok
     software | *smartphone* | cyber* | hacker* | *hackerangriff* | ransomware | data breach | *datenleck* | semiconductor* | *halbleiter* | semi-conducteur* | semiconductor | chipmaker* | startup* | start-up* | robot* | *roboter* | quantum computing
     quantencomputer | technolog* | *technologie* | tecnolog* | tech | spacex | satellite* | satellit* | satélite* | 5g`)],
   ["politics", words(`
@@ -48,8 +48,11 @@ const RULES: [Category, RegExp][] = [
 
 export type Verdict = Category | "unclear" | "drop";
 
+// Nur groß und nicht nach Apostroph, sonst trifft es das französische „j'ai“.
+const AI = /(?<![\p{L}\p{N}'’.])(?:AI|KI|IA)(?![\p{L}\p{N}])/u;
+
 /** Stichwortregeln. Im Zweifel „unclear“: lieber weglassen als falsch einsortieren. */
 export function classify(text: string): Verdict {
   if (OFF_TOPIC.test(text)) return "drop";
-  return RULES.find(([, rule]) => rule.test(text))?.[0] ?? "unclear";
+  return RULES.find(([category, rule]) => rule.test(text) || (category === "tech" && AI.test(text)))?.[0] ?? "unclear";
 }
